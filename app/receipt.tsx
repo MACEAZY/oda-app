@@ -1,0 +1,221 @@
+import React from 'react';
+import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, withSequence, Easing, interpolate, Extrapolation, FadeIn, FadeOut, FadeInUp } from 'react-native-reanimated';
+import Svg, { Path, Rect, Polygon } from 'react-native-svg';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C, T, F, PHONE_W, EASE_OUT } from '../src/theme';
+import { Press, haptic } from '../src/components/ui';
+import { Icon } from '../src/components/Icon';
+import { useStore, actions } from '../src/store';
+
+const QR = 'M0 0.5h7m5 0h1m1 0h1m3 0h1m3 0h7m-29 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h2m4 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m5 0h2m5 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h2m2 0h1m2 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h1m1 0h2m1 0h3m1 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h2m3 0h1m2 0h1m1 0h1m-21 1h1m5 0h1m1 0h1m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h3m-28 1h1m1 0h2m1 0h1m1 0h5m2 0h2m3 0h2m2 0h2m1 0h2m-24 1h6m5 0h1m4 0h1m2 0h2m-25 1h1m2 0h1m3 0h2m2 0h2m1 0h2m2 0h1m2 0h1m2 0h2m-26 1h1m1 0h1m1 0h3m4 0h1m3 0h1m3 0h2m1 0h2m4 0h1m-29 1h1m1 0h1m1 0h2m5 0h2m1 0h3m1 0h3m1 0h3m2 0h2m-29 1h1m2 0h1m2 0h2m1 0h2m4 0h3m4 0h1m2 0h2m-22 1h1m2 0h1m1 0h1m1 0h1m1 0h1m3 0h1m3 0h1m1 0h1m1 0h1m1 0h1m-29 1h3m1 0h1m1 0h1m1 0h3m1 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-27 1h1m2 0h1m5 0h4m1 0h7m1 0h3m1 0h3m-29 1h2m2 0h3m1 0h2m1 0h1m1 0h4m2 0h1m5 0h1m2 0h1m-29 1h1m6 0h1m1 0h2m1 0h1m2 0h2m4 0h1m2 0h1m-25 1h1m1 0h6m4 0h1m2 0h3m2 0h5m1 0h3m-21 1h3m1 0h1m1 0h2m1 0h2m1 0h1m3 0h2m-26 1h7m2 0h4m2 0h1m3 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m4 0h2m2 0h2m1 0h3m3 0h1m2 0h1m-28 1h1m1 0h3m1 0h1m2 0h1m3 0h2m1 0h1m2 0h7m1 0h1m-28 1h1m1 0h3m1 0h1m3 0h2m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h6m1 0h1m1 0h8m-28 1h1m5 0h1m3 0h1m1 0h1m2 0h1m6 0h5m1 0h1m-29 1h7m1 0h2m2 0h1m4 0h1m1 0h1m6 0h1';
+
+const BARS = (() => {
+  let s = 7, x = 0; const out: [number, number][] = [];
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  while (x < 196) { const w = [1, 1, 2, 3][Math.floor(r() * 4)]; out.push([x, w]); x += w + [1, 2, 2, 3][Math.floor(r() * 4)]; }
+  return out;
+})();
+
+const n2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const M = (s: object = {}) => [{ fontFamily: F.mono, fontSize: 10, lineHeight: 15, color: C.ink }, s];
+
+function Paper({ order }: { order: NonNullable<ReturnType<typeof useOrder>> }) {
+  const Dash = () => <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(27,26,23,0.5)', marginVertical: 8 }} />;
+  const KV = ({ l, r, muted, small }: { l: string; r?: string; muted?: boolean; small?: boolean }) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={M({ color: muted ? C.muted : C.ink, fontSize: small ? 9 : 10 })}>{l}</Text>
+      {r ? <Text style={M({ color: muted ? C.muted : C.ink })}>{r}</Text> : null}
+    </View>
+  );
+  return (
+    <View style={{ padding: 20, paddingBottom: 14, backgroundColor: '#FBFAF6' }}>
+      <Text style={[T.h7Semi, { letterSpacing: 2.6 }]}>ISRAEL AJALA</Text>
+      <Text style={[T.xxsMedium, { letterSpacing: 3, color: '#4A463F' }]}>DESIGN STUDIO</Text>
+      <View style={{ height: 14 }} />
+      <KV l="ODA · ORDER SUMMARY" r={order.date} muted />
+      <KV l="ORDER NO." r={order.id} muted />
+      <KV l="DELIVERY" r={order.window.toUpperCase()} muted />
+      <Dash />
+      {order.lines.map((l) => (
+        <View key={l.key}>
+          <KV l={`${l.qty} × ${l.name.toUpperCase()}`} r={n2(l.price * l.qty)} />
+          <KV l={`    ${l.variant.toUpperCase()}`} muted small />
+        </View>
+      ))}
+      <Dash />
+      <KV l="SUBTOTAL" r={n2(order.subtotal)} />
+      <KV l="WHITE-GLOVE DELIVERY" r={n2(order.delivery)} />
+      <KV l="ASSEMBLY" r="0.00" />
+      <Dash />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={M({ fontFamily: F.monoMedium, fontSize: 11 })}>TOTAL</Text>
+        <Text style={[T.h6Semi, { fontFamily: F.bold }]}>${n2(order.total)}</Text>
+      </View>
+      <Text style={M({ color: C.muted, fontSize: 9, textAlign: 'right' })}>PAID · {order.pay.toUpperCase()}</Text>
+      <Svg width="100%" height={34} viewBox="0 0 196 40" preserveAspectRatio="none" style={{ marginTop: 10 }}>
+        {BARS.map(([x, w], i) => <Rect key={i} x={x} y={0} width={w} height={40} fill={C.ink} />)}
+      </Svg>
+      <Text style={M({ textAlign: 'center', fontSize: 9, letterSpacing: 1.5, marginTop: 4 })}>Contact me: +974 500 42941</Text>
+      <Dash />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Svg width={78} height={78} viewBox="0 0 29 29">
+          <Path d={QR} stroke={C.ink} strokeWidth={1} />
+        </Svg>
+        <View style={{ flex: 1 }}>
+          <Text style={[T.xxsSemi, { letterSpacing: 0.6 }]}>OPEN TO WORK</Text>
+          <Text style={[T.xxs, { fontSize: 8.5, lineHeight: 12, color: '#4A463F' }]}>
+            I design scalable mobile apps, websites, and web applications with a focus on good user experience. I use AI tools to turn Figma designs into working prototypes, MVPs, and installable Android apps (APKs) so stakeholders can test their ideas sooner.
+          </Text>
+          <Text style={[T.xxsSemi, { fontSize: 9, marginTop: 3 }]}>ajalaisrael2015@gmail.com</Text>
+        </View>
+      </View>
+      <Text style={[T.mediumSemi, { textAlign: 'center', letterSpacing: 5, marginTop: 14 }]}>THANK YOU</Text>
+      <Text style={M({ textAlign: 'center', color: C.muted, fontSize: 9, letterSpacing: 2 })}>Doha, Qatar</Text>
+    </View>
+  );
+}
+
+const useOrder = () => useStore((s) => s.order);
+
+export default function Receipt() {
+  const order = useOrder();
+  const { width, height } = useWindowDimensions();
+  const W = Math.min(width, PHONE_W);
+  const insets = useSafeAreaInsets();
+  const PW = W - 96;
+  const [h, setH] = React.useState(0);
+  const feed = useSharedValue(0);
+  const cut = useSharedValue(0);
+  const fall = useSharedValue(0);
+  const [state, setState] = React.useState<'printing' | 'printed' | 'saving' | 'saved'>('printing');
+  const paperRef = React.useRef<any>(null);
+  const SLOT = insets.top + 132;
+
+  React.useEffect(() => { if (!order) router.replace('/'); }, []);
+  React.useEffect(() => {
+    if (!h) return;
+    const steps = Math.round(h / 15);
+    feed.set(withTiming(1, { duration: 2600, easing: Easing.steps(steps, true) }));
+    const t1 = setTimeout(() => { setState('printed'); haptic.success(); }, 2700);
+    const iv = setInterval(() => haptic.select(), 220);
+    const t2 = setTimeout(() => clearInterval(iv), 2600);
+    return () => { clearTimeout(t1); clearTimeout(t2); clearInterval(iv); };
+  }, [h]);
+
+  const clip = useAnimatedStyle(() => ({ height: fall.get() > 0 ? h + 10 : Math.max(0, feed.get() * (h + 10)) }));
+  const fallOut = useAnimatedStyle(() => ({}));
+  const paper = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: fall.get() * height * 0.62 },
+      { rotate: `${interpolate(feed.get(), [0, 0.5, 1], [0.5, -0.6, 0]) + fall.get() * -11}deg` },
+      { scale: 1 - fall.get() * 0.45 },
+    ],
+    opacity: 1 - fall.get() * 0.92,
+  }));
+  const blade = useAnimatedStyle(() => ({ transform: [{ translateX: interpolate(cut.get(), [0, 1], [-30, W - 40]) }], opacity: cut.get() > 0 && cut.get() < 1 ? 1 : 0 }));
+  const cutLine = useAnimatedStyle(() => ({ width: cut.get() * (W - 40), opacity: fall.get() > 0.4 ? 0 : 1 }));
+
+  const download = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        const html2canvas = (await import('html2canvas')).default;
+        const node = paperRef.current as HTMLElement;
+        const canvas = await html2canvas(node, { backgroundColor: '#FBFAF6', scale: 3 });
+        const a = document.createElement('a');
+        a.download = `Receipt-${order?.id}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } else {
+        const { captureRef } = await import('react-native-view-shot');
+        const MediaLibrary = await import('expo-media-library');
+        const uri = await captureRef(paperRef, { format: 'png', quality: 1 });
+        const p = await MediaLibrary.requestPermissionsAsync(true);
+        if (p.granted) await MediaLibrary.saveToLibraryAsync(uri);
+      }
+    } catch (e) { console.warn(e); }
+  };
+
+  const save = async () => {
+    if (state !== 'printed') return;
+    setState('saving');
+    haptic.medium();
+    download(); // capture runs alongside the cut
+    cut.set(withTiming(1, { duration: 360, easing: EASE_OUT }, () => {}));
+    setTimeout(() => { haptic.light(); fall.set(withTiming(1, { duration: 760, easing: Easing.bezier(0.55, 0, 0.75, 0.3) })); }, 380);
+    setTimeout(() => { setState('saved'); haptic.success(); }, 1150);
+  };
+
+  if (!order) return <View style={{ flex: 1, backgroundColor: '#161513' }} />;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#161513' }}>
+      <View style={{ position: 'absolute', left: -20, top: 220, width: 440, height: 440, borderRadius: 220, backgroundColor: 'rgba(181,88,47,0.18)', ...(Platform.OS === 'web' ? ({ filter: 'blur(90px)' } as any) : {}) }} />
+      <View style={{ paddingTop: insets.top + 18, paddingHorizontal: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color={C.white} stroke={2.4} /></View>
+          <Text style={[T.smallMedium, { color: C.ivory }]}>Payment approved</Text>
+        </View>
+        <Animated.Text key={state === 'saved' ? 's' : state === 'printing' ? 'p' : 'd'} entering={FadeIn.duration(260)} style={[T.h5Semi, { color: C.paper, marginTop: 4 }]}>
+          {state === 'printing' ? 'Printing your receipt…' : state === 'saved' ? 'Receipt saved' : 'Your receipt is ready'}
+        </Animated.Text>
+      </View>
+
+      {/* paper, fed out from under the slot */}
+      <View style={{ position: 'absolute', top: SLOT + 22, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
+        <Animated.View style={[{ position: 'absolute', left: (W - PW) / 2, top: 0, width: PW, overflow: state === 'printing' ? 'hidden' : 'visible' }, clip]}>
+        <Animated.View style={[{ width: PW, transformOrigin: ['50%', '0%', 0] } as any, paper]}>
+          <View ref={paperRef} collapsable={false} onLayout={(e) => !h && setH(e.nativeEvent.layout.height + 8)}>
+            <Paper order={order} />
+          </View>
+          <Svg width={PW} height={8} viewBox={`0 0 ${PW} 8`}>
+            <Polygon points={`0,0 ${PW},0 ` + Array.from({ length: 31 }, (_, i) => `${(PW - (i * PW) / 30).toFixed(1)},${i % 2 ? 7.5 : 0}`).join(' ')} fill="#FBFAF6" />
+          </Svg>
+        </Animated.View>
+        </Animated.View>
+      </View>
+
+      {/* printer */}
+      <View style={[styles.printer, { top: SLOT }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: state === 'printing' ? '#E3A33B' : C.live }} />
+          <Text style={{ fontFamily: F.mono, fontSize: 8, color: '#A8A398', letterSpacing: 1.6 }}>{state === 'printing' ? 'PRINTING' : 'PRINTED'}</Text>
+        </View>
+        <View style={styles.mouth} />
+        <Animated.View style={[styles.cutLine, cutLine]} />
+        <Animated.View style={[styles.blade, blade]}><Text style={{ color: '#E3A33B', fontSize: 14 }}>✂</Text></Animated.View>
+      </View>
+
+      {state === 'saved' ? (
+        <Animated.View entering={FadeInUp.duration(320)} style={[styles.toast, { top: SLOT + 70 }]}>
+          <Icon name="check" size={14} color={C.success} stroke={2.4} />
+          <Text style={T.xsMedium}>Saved · Receipt-{order.id}.png</Text>
+        </Animated.View>
+      ) : null}
+
+      {state !== 'printing' ? (
+        <Animated.View entering={FadeIn.duration(300)} style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 16) + 8, flexDirection: 'row', gap: 10 }}>
+          <Press onPress={save} disabled={state !== 'printed'} style={[styles.save, state !== 'printed' && { opacity: 0.6 }]}>
+            <Icon name="download" size={18} />
+            <Text style={T.smallMedium}>{state === 'saved' ? 'Saved to device' : 'Save to device'}</Text>
+          </Press>
+          <Press onPress={() => router.replace('/track')} style={styles.track}>
+            <Icon name="truck" size={18} color={C.paper} />
+            <Text style={[T.smallMedium, { color: C.paper }]}>Track</Text>
+          </Press>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  printer: { position: 'absolute', left: 20, right: 20, height: 34, borderRadius: 12, backgroundColor: '#3B3935', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingTop: 6, ...(Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(180deg,#55524C,#29271F)' } as any) : {}) },
+  mouth: { position: 'absolute', left: 18, right: 18, bottom: 5, height: 5, borderRadius: 3, backgroundColor: '#050505' },
+  cutLine: { position: 'absolute', left: 0, bottom: 2, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#E3A33B' },
+  blade: { position: 'absolute', bottom: -8, left: 0 },
+  toast: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.paper, paddingHorizontal: 14, height: 36, borderRadius: 18 },
+  save: { flex: 1.6, height: 54, borderRadius: 27, backgroundColor: C.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  track: { flex: 1, height: 54, borderRadius: 27, borderWidth: 1, borderColor: 'rgba(251,250,247,0.5)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+});
