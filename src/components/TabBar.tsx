@@ -10,7 +10,7 @@ import { router, usePathname } from 'expo-router';
 
 const TABS: { route: string; label: string; icon: IconName }[] = [
   { route: 'index', label: 'Runway', icon: 'runway' },
-  { route: 'edits', label: 'Edits', icon: 'grid' },
+  { route: 'explore', label: 'Explore', icon: 'grid' },
   { route: 'saved', label: 'Saved', icon: 'heart' },
   { route: 'bag', label: 'Bag', icon: 'bag' },
 ];

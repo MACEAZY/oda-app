@@ -11,6 +11,7 @@ const P: Record<string, React.ReactNode> = {
   left: <Path d="m15 18-6-6 6-6" />,
   right: <Path d="m9 18 6-6-6-6" />,
   down: <Path d="m6 9 6 6 6-6" />,
+  up: <Path d="m6 15 6-6 6 6" />,
   close: <Path d="M18 6 6 18M6 6l12 12" />,
   search: <><Circle cx={11} cy={11} r={7} /><Path d="m20 20-3.5-3.5" /></>,
   sliders: <Path d="M4 6h10M18 6h2M4 18h4M12 18h8M14 4v4M8 16v4" />,
@@ -37,9 +38,9 @@ const P: Record<string, React.ReactNode> = {
 };
 
 export type IconName = keyof typeof P;
-export function Icon({ name, size = 20, color = '#1B1A17', stroke = 1.6 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
+export function Icon({ name, size = 20, color = '#1B1A17', stroke = 1.6, fill }: { name: IconName; size?: number; color?: string; stroke?: number; fill?: string }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill ?? 'none'} stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       {P[name]}
     </Svg>
   );

@@ -10,21 +10,13 @@ import { actions, useStore, cartCount, cartTotal } from '../store';
 import { C, T, money, PHONE_W } from '../theme';
 import { IconButton, Overline, Qty, PrimaryButton, Hair, haptic, Press } from './ui';
 import { Icon } from './Icon';
-import { IMG, DELIVERY_FEE } from '../data';
+import { DELIVERY_FEE } from '../data';
 import { FrameThumb } from './FrameThumb';
 
-const HAND_W = 150;
-const HAND_H = HAND_W * (563 / 211);
-const PINCH = { x: HAND_W * 0.42, y: HAND_H * 0.985 };
-const easeIO = Easing.bezierFn(0.77, 0, 0.175, 1);
-const easeOut = Easing.bezierFn(0.23, 1, 0.32, 1);
-const TOTAL = 1650;
+const TOTAL = 560;
+const easeSheet = Easing.bezierFn(0.32, 0.72, 0, 1);
 
-/**
- * Open bag: a realistic hand (with a steel wristwatch) comes down, pinches the
- * peeking sheet's grabber and pulls it up, then lets go. One timeline value `t`
- * (ms) drives the hand and the sheet so they can never drift apart.
- */
+/** Bag: the sheet rises from the tab bar on the iOS sheet curve; drag down to dismiss. */
 export function BagSheet() {
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, PHONE_W);
@@ -52,8 +44,7 @@ export function BagSheet() {
       t.set(reduced ? TOTAL : 0);
       if (!reduced) {
         t.set(withTiming(TOTAL, { duration: TOTAL, easing: Easing.linear }));
-        setTimeout(() => haptic.light(), 470);
-        setTimeout(() => haptic.medium(), 1260);
+        setTimeout(() => haptic.light(), 380);
       }
     } else if (mounted) {
       close.set(withTiming(1, { duration: 280, easing: Easing.bezier(0.32, 0.72, 0, 1) }, (f) => f && scheduleOnRN(setMounted, false)));
@@ -62,34 +53,15 @@ export function BagSheet() {
 
   const sheetTop = () => {
     'worklet';
-    const v = t.get();
-    let y: number;
-    if (v < 450) y = interpolate(v, [0, 180], [height + 10, PEEK], Extrapolation.CLAMP);
-    else if (v < 700) y = PEEK - 8 * easeOut((v - 450) / 250);
-    else if (v < 1250) y = PEEK - 8 + (TOP - 14 - (PEEK - 8)) * easeIO((v - 700) / 550);
-    else y = TOP - 14 + 14 * easeOut(Math.min(1, (v - 1250) / 400));
-    return y + drag.get() + close.get() * (SH + 80);
+    const k = easeSheet(Math.min(1, t.get() / TOTAL));
+    return height + 10 + (TOP - height - 10) * k + drag.get() + close.get() * (SH + 80);
   };
 
   const sheetStyle = useAnimatedStyle(() => {
     t.get(); drag.get(); close.get(); // explicit deps (web tracks direct reads only)
     return { transform: [{ translateY: sheetTop() }] };
   });
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: interpolate(t.get(), [0, 450], [0, 1], Extrapolation.CLAMP) * (1 - close.get()) * interpolate(drag.get(), [0, SH], [1, 0], Extrapolation.CLAMP) }));
-  const handStyle = useAnimatedStyle(() => {
-    drag.get();
-    const v = t.get();
-    let y: number, op = 1, sc = 1;
-    if (v < 450) y = -HAND_H + (PEEK - PINCH.y + 4 + HAND_H) * easeOut(v / 450);
-    else if (v < 1250) { y = sheetTop() - PINCH.y + 4; sc = v < 700 ? 1 - 0.035 * easeOut((v - 450) / 250) : 0.965; }
-    else { const k = easeOut(Math.min(1, (v - 1250) / 400)); y = TOP - 14 - PINCH.y + 4 - 170 * k; op = 1 - k; sc = 0.965 + 0.035 * k; }
-    return { opacity: close.get() > 0 ? 0 : op, transform: [{ translateY: y }, { scale: sc }] };
-  });
-  const foldStyle = useAnimatedStyle(() => {
-    const v = t.get();
-    return { opacity: v > 450 && v < 1300 ? interpolate(v, [450, 560, 1150, 1300], [0, 1, 1, 0]) : 0 };
-  });
-
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: interpolate(t.get(), [0, TOTAL * 0.7], [0, 1], Extrapolation.CLAMP) * (1 - close.get()) * interpolate(drag.get(), [0, SH], [1, 0], Extrapolation.CLAMP) }));
   const pan = Gesture.Pan()
     .activeOffsetY(6)
     .onUpdate((e) => drag.set(Math.max(-20, e.translationY)))
@@ -110,7 +82,6 @@ export function BagSheet() {
         <GestureDetector gesture={pan}>
           <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
             <View style={styles.grab} />
-            <Animated.View pointerEvents="none" style={[styles.fold, foldStyle]} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
               <View>
                 <Overline>Your bag · {count} {count === 1 ? 'item' : 'items'}</Overline>
@@ -131,7 +102,7 @@ export function BagSheet() {
           <>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}>
               {cart.map((l, i) => (
-                <Animated.View key={l.key + nonce} entering={reduced ? undefined : FadeInDown.delay(820 + i * 70).duration(380)}>
+                <Animated.View key={l.key + nonce} entering={reduced ? undefined : FadeInDown.delay(220 + i * 60).duration(380)}>
                   <View style={{ flexDirection: 'row', gap: 14, paddingVertical: 12 }}>
                     <View style={styles.thumb}>
                       {l.frame ? <FrameThumb art={l.frame.art} color={l.frame.color} /> : <Image source={l.img} contentFit="contain" style={{ flex: 1 }} />}
@@ -166,11 +137,6 @@ export function BagSheet() {
           </>
         )}
       </Animated.View>
-      {!reduced ? (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: W / 2 - PINCH.x + (width - W) / 2, width: HAND_W, height: HAND_H, transformOrigin: [`${(PINCH.x / HAND_W) * 100}%`, '98%', 0] } as any, handStyle]}>
-          <Image source={IMG.hand} contentFit="contain" style={{ flex: 1 }} />
-        </Animated.View>
-      ) : null}
     </View>
   );
 }

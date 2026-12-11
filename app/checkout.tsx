@@ -13,6 +13,7 @@ import { Icon, IconName } from '../src/components/Icon';
 import { actions, useStore, cartTotal, cartCount } from '../src/store';
 import { PackBox } from '../src/components/PackBox';
 import { FrameThumb } from '../src/components/FrameThumb';
+import { play } from '../src/sound';
 
 const WINDOWS = ['Today · 2–4 PM', 'Tomorrow · AM', 'Sat 13'];
 const PAY: [IconName, string, string][] = [['card', 'Visa •••• 4417', 'Default'], ['bank', 'Bank transfer', 'Instant'], ['cash', 'Pay on delivery', '+ $5']];
@@ -74,13 +75,16 @@ export default function Checkout() {
     setTimeout(() => setStage('ready'), 250);
     setTimeout(() => setLanded(true), 950);
   };
+  const taped = React.useRef(false);
+  const tapeSound = () => { if (taped.current) return; taped.current = true; play('tape'); };
   const seal = () => {
     if (stage !== 'seal') return;
+    tapeSound();
     tape.set(withTiming(1, { duration: 520, easing: EASE_OUT }, (f) => f && scheduleOnRN(finish)));
   };
   const startY = useSharedValue(0);
   const slide = Gesture.Pan()
-    .onBegin(() => startY.set(tape.get()))
+    .onBegin(() => { startY.set(tape.get()); scheduleOnRN(tapeSound); })
     .onUpdate((e) => tape.set(Math.max(0, Math.min(1, startY.get() + e.translationY / S))))
     .onEnd((e) => {
       if (tape.get() > 0.55 || e.velocityY > 700) tape.set(withTiming(1, { duration: 220 }, (f) => f && scheduleOnRN(finish)));

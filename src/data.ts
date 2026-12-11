@@ -65,6 +65,23 @@ export const LOOKS: Look[] = [
   { id: 'l8', title: 'Stone Light', hero: 'table_travertine', pieces: ['table_travertine', 'lamp_ceramic', 'vase_shore'], scale: 1.1 },
 ];
 
+/** The runway queue: single pieces in walking order. scale = visual size vs. a chair. */
+export const RUNWAY: { id: string; scale: number }[] = [
+  { id: 'chair_boucle', scale: 1 }, { id: 'lamp_travertine', scale: 0.78 }, { id: 'sofa_olive', scale: 1.25 }, { id: 'armchair_rust', scale: 1 },
+  { id: 'vase_pampas', scale: 0.9 }, { id: 'lamp_arc', scale: 1.1 }, { id: 'table_walnut', scale: 0.8 }, { id: 'chair_rattan', scale: 1 },
+  { id: 'lamp_lantern', scale: 1.05 }, { id: 'sofa_rust', scale: 1.25 }, { id: 'urn_sage', scale: 0.75 }, { id: 'fig_tree', scale: 1.05 },
+  { id: 'table_travertine', scale: 1.1 }, { id: 'lamp_ceramic', scale: 0.78 }, { id: 'pouf_jute', scale: 0.72 }, { id: 'olive_tree', scale: 1.02 },
+  { id: 'vase_shore', scale: 0.7 }, { id: 'cushions', scale: 0.8 },
+];
+export const RUNWAY_CATS: { label: string; match: Product['category'][] }[] = [
+  { label: 'All', match: [] },
+  { label: 'Furniture', match: ['Seating', 'Sofas', 'Tables', 'Textiles'] },
+  { label: 'Lighting', match: ['Lighting'] },
+  { label: 'Flowers', match: ['Plants & Flowers', 'Ceramics'] },
+  { label: 'Wall art', match: ['Wall art'] },
+];
+export const catLabel = (c: Product['category']) => (['Seating', 'Sofas', 'Tables', 'Textiles'].includes(c) ? 'Furnitures' : c === 'Plants & Flowers' ? 'Flowers' : c);
+
 export const lookFrom = (l: Look) => Math.min(...l.pieces.map((p) => PRODUCTS[p].price));
 export const lookTotal = (l: Look) => l.pieces.reduce((s, p) => s + PRODUCTS[p].price, 0);
 

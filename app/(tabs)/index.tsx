@@ -1,182 +1,228 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, Pressable, Platform } from 'react-native';
-import Animated, { useSharedValue, withTiming, withSpring, useAnimatedReaction, SlideInDown, SlideOutUp, FadeIn, FadeOut, FadeInDown, FadeOutUp, LinearTransition } from 'react-native-reanimated';
+import { View, Text, StyleSheet, useWindowDimensions, Platform, ScrollView } from 'react-native';
+import Animated, { useSharedValue, withTiming, withSpring, useAnimatedReaction, SlideInDown, SlideOutUp, SlideInUp, SlideOutDown, FadeInDown, FadeOutUp, FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { LOOKS, PRODUCTS, lookFrom } from '../../src/data';
+import { PRODUCTS, RUNWAY, RUNWAY_CATS, catLabel } from '../../src/data';
 import { Procession } from '../../src/components/Procession';
-import { C, T, money, EASE_IN_OUT, PHONE_W, EASE_OUT } from '../../src/theme';
-import { IconButton, Overline, Press, haptic } from '../../src/components/ui';
+import { C, T, F, money, EASE_IN_OUT, PHONE_W, EASE_OUT } from '../../src/theme';
+import { Press, haptic } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
 import { actions, useStore } from '../../src/store';
 
-const N = LOOKS.length;
-const CATS = ['All categories', 'Seating', 'Sofas', 'Lighting', 'Plants & Flowers', 'Tables', 'Wall art'];
-
+/**
+ * The runway: pieces queue up a diagonal. Swipe DOWN (or tap ↓) to sweep the
+ * front piece away — the next one behind it steps forward. Swipe up / ↑ brings
+ * the last piece back. The card always describes the piece at the front.
+ */
 export default function Runway() {
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, PHONE_W);
   const insets = useSafeAreaInsets();
+  const [cat, setCat] = React.useState(0);
+  const [filters, setFilters] = React.useState(false);
+  const items = React.useMemo(() => {
+    const m = RUNWAY_CATS[cat].match;
+    return m.length ? RUNWAY.filter((r) => m.includes(PRODUCTS[r.id].category)) : RUNWAY;
+  }, [cat]);
+  const N = items.length;
   const pos = useSharedValue(0);
   const [idx, setIdx] = React.useState(0);
-  const [menu, setMenu] = React.useState(false);
-  const [cat, setCat] = React.useState(0);
+  const [dir, setDir] = React.useState(1);
   const saved = useStore((s) => s.saved);
 
   const top = insets.top + 8;
-  const cardH = 206;
+  const cardH = 137;
   const tabH = Math.max(insets.bottom, 10) + 64;
-  const areaTop = top + 96;
-  const A = height - areaTop - cardH - tabH - 30;
+  const cardBottom = tabH + 14;
+  const ctrlH = 68;
+  const areaTop = top + 100;
+  const A = height - areaTop - cardBottom - cardH - ctrlH - 8;
 
   useAnimatedReaction(
     () => Math.round(pos.get()),
     (v, p) => {
-      if (v !== p) scheduleOnRN(setIdx, Math.max(0, Math.min(N - 1, v)));
-    }
+      if (p !== null && v !== p) {
+        scheduleOnRN(setDir, v > p ? 1 : -1);
+        scheduleOnRN(setIdx, Math.max(0, Math.min(N - 1, v)));
+      }
+    },
+    [N]
   );
 
   const go = (to: number) => {
     const t = Math.max(0, Math.min(N - 1, to));
     if (t === idx && Math.abs(pos.get() - t) < 0.01) return;
     haptic.light();
-    pos.set(withTiming(t, { duration: 720, easing: EASE_IN_OUT }));
+    pos.set(withTiming(t, { duration: 680, easing: EASE_IN_OUT }));
   };
 
+  React.useEffect(() => { pos.set(0); setIdx(0); }, [cat]);
+
   const start = useSharedValue(0);
+  const span = Math.max(A * 0.55, 220);
   const pan = Gesture.Pan()
-    .activeOffsetX([-12, 12])
+    .activeOffsetY([-10, 10])
+    .failOffsetX([-30, 30])
     .onBegin(() => start.set(pos.get()))
     .onUpdate((e) => {
-      let v = start.get() - e.translationX / (W * 0.55);
+      // finger down = sweep the front piece away = advance
+      let v = start.get() + e.translationY / span;
       if (v < 0) v = v * 0.25;
       if (v > N - 1) v = N - 1 + (v - (N - 1)) * 0.25;
       pos.set(v);
     })
     .onEnd((e) => {
-      const proj = pos.get() - e.velocityX / (W * 2.2);
-      const t = Math.max(0, Math.min(N - 1, Math.round(proj)));
-      pos.set(withSpring(t, { duration: 520, dampingRatio: 0.92, velocity: -e.velocityX / (W * 0.55) }));
+      const proj = pos.get() + e.velocityY / (span * 3.2);
+      let t = Math.round(proj);
+      const s0 = Math.round(start.get());
+      t = Math.max(s0 - 1, Math.min(s0 + 1, t)); // one piece per swipe
+      t = Math.max(0, Math.min(N - 1, t));
+      pos.set(withSpring(t, { duration: 520, dampingRatio: 0.92, velocity: e.velocityY / span }));
     });
 
-  const look = LOOKS[idx];
-  const hero = PRODUCTS[look.hero];
+  const item = items[Math.min(idx, N - 1)];
+  const p = PRODUCTS[item.id];
+  const isSaved = saved.includes(p.id);
+  const add = () => {
+    haptic.medium();
+    const f = p.finishes[0];
+    actions.add({ key: p.id + f.name, productId: p.id, name: p.name, variant: f.name, price: p.price, img: p.img });
+  };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#EEEAE3' }}>
-      {/* studio sweep */}
-      <LinearGradient colors={['#F6F3EE', '#EFEBE5', '#E6E1D9']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.65)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.2 }} end={{ x: 1, y: 0.8 }} style={[StyleSheet.absoluteFill, { opacity: 0.7 }]} />
+    <View style={{ flex: 1, backgroundColor: '#E4D9CB' }}>
+      {/* warm studio sweep */}
+      <LinearGradient colors={['#F2ECE3', '#E9DFD2', '#DACBB9']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,250,242,0.75)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.9 }} style={[StyleSheet.absoluteFill, { opacity: 0.8 }]} />
 
       <GestureDetector gesture={pan}>
-        <View style={{ position: 'absolute', left: 0, right: 0, top: areaTop - 20, height: A + 40 }}>
-          <View style={{ position: 'absolute', top: 20 }}>
-            <Procession looks={LOOKS} pos={pos} W={W} A={A} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: areaTop - 40, height: A + 80 }}>
+          <View style={{ position: 'absolute', top: 40 }}>
+            <Procession looks={items} pos={pos} W={W} A={A} />
           </View>
         </View>
       </GestureDetector>
 
       {/* header */}
-      <View style={{ position: 'absolute', top, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={[T.smallMedium, { color: '#4A463F' }]}>Interior  ·  {CATS[cat]}</Text>
-        <IconButton name="search" size={36} border={false} bg="rgba(255,255,255,0.7)" onPress={() => router.navigate('/edits')} label="Search" />
-      </View>
-      <View style={{ position: 'absolute', top: top + 44, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flexDirection: 'row' }}>
-          <View style={{ height: 76, overflow: 'hidden' }}>
-            <Animated.Text key={idx} entering={SlideInDown.duration(520).easing(EASE_OUT)} exiting={SlideOutUp.duration(420).easing(EASE_OUT)} style={T.display1Light}>
-              {String(idx + 1).padStart(2, '0')}
-            </Animated.Text>
-          </View>
-          <Text style={[T.xxs, { color: C.muted, marginTop: 14, marginLeft: 4 }]}>/ {String(N).padStart(2, '0')}</Text>
+      <View style={{ position: 'absolute', top, left: 20, right: 16, height: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={styles.loc}>
+          <Icon name="pin" size={16} color={C.ink} />
+          <Text style={[T.smallSemi, { color: '#1E1E21' }]}>Al Waab, Doha</Text>
         </View>
-        <Press onPress={() => setMenu(!menu)} style={styles.catPill}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.live }} />
-          <Text style={[T.xxsSemi, { color: C.white }]}>{cat === 0 ? 'All Categories' : CATS[cat]}</Text>
-          <Icon name="down" size={14} color={C.white} />
+        <Press onPress={() => router.navigate({ pathname: '/explore', params: { q: '1' } })} accessibilityLabel="Search" style={styles.search}>
+          <Icon name="search" size={18} />
         </Press>
       </View>
 
-      {menu ? (
-        <>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenu(false)} />
-          <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(150)} style={[styles.menu, { top: top + 84 }]}>
-            {CATS.map((c, i) => (
-              <Press key={c} onPress={() => {
-                setMenu(false); haptic.select();
-                if (c === 'Wall art') return router.push('/frames');
-                setCat(i);
-                const t = i === 0 ? 0 : LOOKS.findIndex((l) => l.pieces.some((p) => PRODUCTS[p].category === c));
-                if (t >= 0) go(t);
-              }} style={styles.menuRow}>
-                <Text style={[T.xsMedium, { color: i === cat ? C.ink : '#4A463F' }]}>{c}</Text>
-                {i === cat ? <Icon name="check" size={14} /> : c === 'Wall art' ? <Text style={[T.xxs, { color: C.muted }]}>Frame rack →</Text> : null}
+      {/* category filter: collapsed pill ↔ chip rail */}
+      <View style={{ position: 'absolute', top: top + 54, left: 0, right: 0, height: 40 }}>
+        {filters ? (
+          <Animated.View key="rail" entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)} style={StyleSheet.absoluteFill}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16, alignItems: 'center' }}>
+              <Press onPress={() => { haptic.select(); setFilters(false); }} style={styles.hide}>
+                <Text style={[T.smallMedium]}>Hide</Text>
+                <Text style={[T.smallSemi, { marginTop: -6 }]}>···</Text>
               </Press>
-            ))}
+              {RUNWAY_CATS.map((c, i) => (
+                <Press key={c.label} onPress={() => {
+                  haptic.select();
+                  if (c.label === 'Wall art') return router.push('/frames');
+                  setCat(i);
+                }} style={[styles.chip, i === cat && { backgroundColor: C.ink, borderColor: C.ink }]}>
+                  <Text style={[T.smallMedium, { color: i === cat ? C.paper : C.ink }]}>{c.label}</Text>
+                </Press>
+              ))}
+            </ScrollView>
           </Animated.View>
-        </>
-      ) : null}
-
-      {/* progress */}
-      <View style={{ position: 'absolute', left: 20, bottom: tabH + cardH + 22, flexDirection: 'row', gap: 4 }}>
-        {LOOKS.map((l, i) => (
-          <Animated.View key={l.id} layout={LinearTransition.duration(260)} style={{ width: i === idx ? 18 : 6, height: 3, borderRadius: 2, backgroundColor: C.ink, opacity: i === idx ? 1 : 0.18 }} />
-        ))}
+        ) : (
+          <Animated.View key="pill" entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)} style={{ position: 'absolute', right: 0, top: 2 }}>
+            <Press onPress={() => { haptic.select(); setFilters(true); }} style={styles.catPill} accessibilityLabel="Filter categories">
+              <Text style={[T.xsMedium, { color: C.paper }]}>{cat === 0 ? 'All Category' : RUNWAY_CATS[cat].label}</Text>
+              <Icon name="sliders" size={16} color={C.paper} />
+            </Press>
+          </Animated.View>
+        )}
       </View>
 
-      {/* look card */}
-      <View style={[styles.card, { bottom: tabH + 12, height: cardH }]}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <View style={{ height: 62, overflow: 'hidden', flex: 1 }}>
-            <Animated.View key={look.id} entering={FadeInDown.delay(160).duration(380).easing(EASE_OUT)} exiting={FadeOutUp.duration(160)}>
-              <Overline>Look {String(idx + 1).padStart(2, '0')}</Overline>
-              <Text style={[T.h4Semi, { marginTop: 2 }]}>{look.title}</Text>
-            </Animated.View>
+      {/* counter + progress + up/down */}
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: cardBottom + cardH + 16, height: ctrlH - 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+            <View style={{ height: 54, overflow: 'hidden' }}>
+              <Animated.Text key={idx} entering={(dir > 0 ? SlideInDown : SlideInUp).duration(460).easing(EASE_OUT)} exiting={(dir > 0 ? SlideOutUp : SlideOutDown).duration(380).easing(EASE_OUT)} style={styles.count}>
+                {String(idx + 1).padStart(2, '0')}
+              </Animated.Text>
+            </View>
+            <Text style={[T.xsMedium, { color: C.muted, marginLeft: 4, marginBottom: 10 }]}>/ {String(N).padStart(2, '0')}</Text>
           </View>
-          <IconButton name="heart" size={36} color={saved.includes(look.hero) ? C.clay : C.ink} onPress={() => { haptic.light(); actions.toggleSave(look.hero); }} label="Save look" />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 8 }}>
-          <Animated.View key={look.id + 'p'} entering={FadeIn.duration(320)} style={{ flexDirection: 'row', gap: 8 }}>
-            {look.pieces.map((id) => (
-              <Press key={id} onPress={() => router.push(`/product/${id}`)} scaleTo={0.94}>
-                <View style={styles.thumb}>
-                  <Image source={PRODUCTS[id].img} contentFit="contain" style={{ flex: 1 }} />
-                </View>
-                <View style={styles.plus}><Icon name="plus" size={10} color={C.white} stroke={2.4} /></View>
-              </Press>
+          <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
+            {items.map((r, i) => (
+              <Animated.View key={r.id} layout={LinearTransition.duration(240)} style={{ width: i === idx ? 18 : 6, height: 3, borderRadius: 2, backgroundColor: C.ink, opacity: i === idx ? 1 : 0.18 }} />
             ))}
-          </Animated.View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Overline>{look.pieces.length} pieces</Overline>
-            <Text style={T.smallSemi}>from {money(lookFrom(look))}</Text>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
-          <Press onPress={() => { haptic.light(); actions.openLook(look.id); }} style={styles.shop}>
-            <Text style={[T.smallMedium, { color: C.paper }]}>Shop the look</Text>
-            <View style={styles.shopChip}><Text style={[T.xxsMedium, { color: C.paper }]}>{look.pieces.length} pieces</Text></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Press onPress={() => go(idx - 1)} disabled={idx === 0} accessibilityLabel="Bring back previous piece" style={[styles.nav, { backgroundColor: C.white, opacity: idx === 0 ? 0.5 : 1 }]}>
+            <Icon name="up" size={20} />
           </Press>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <IconButton name="left" size={44} onPress={() => go(idx - 1)} label="Previous look" />
-            <IconButton name="right" size={44} bg={C.ink} color={C.white} border={false} onPress={() => go(idx + 1)} label="Next look" />
-          </View>
+          <Press onPress={() => go(idx + 1)} disabled={idx === N - 1} accessibilityLabel="Next piece" style={[styles.nav, { backgroundColor: C.ink, opacity: idx === N - 1 ? 0.5 : 1 }]}>
+            <Icon name="down" size={20} color={C.white} />
+          </Press>
+        </View>
+      </View>
+
+      {/* active piece card */}
+      <View style={[styles.card, { bottom: cardBottom, height: cardH }]}>
+        <View style={{ height: 48, overflow: 'hidden' }}>
+          <Animated.View key={p.id} entering={(dir > 0 ? FadeInDown : FadeInDown).duration(380).easing(EASE_OUT)} exiting={FadeOutUp.duration(160)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Press onPress={() => router.push(`/product/${p.id}`)} scaleTo={0.94} style={styles.photo} accessibilityLabel={`Open ${p.name}`}>
+              <Image source={p.img} contentFit="contain" style={{ flex: 1 }} />
+            </Press>
+            <View style={{ flex: 1 }}>
+              <Text style={[T.xxsMedium, { color: C.muted }]}>{catLabel(p.category)}</Text>
+              <Text style={[styles.name]} numberOfLines={1}>{p.name}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={[T.xxsMedium, { color: C.muted }]}>PRICE</Text>
+              <Text style={styles.name}>{money(p.price)}.00</Text>
+            </View>
+          </Animated.View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 21 }}>
+          <Press onPress={() => { haptic.light(); actions.toggleSave(p.id); }} accessibilityLabel={isSaved ? 'Remove from saved' : 'Save'} style={styles.soft44}>
+            <Icon name="heart" size={20} color={isSaved ? C.clay : C.ink} fill={isSaved ? C.clay : undefined} />
+          </Press>
+          <Press onPress={() => router.push(`/view360/${p.id}`)} style={[styles.soft44, { width: 104, flexDirection: 'row', gap: 6 }]}>
+            <Text style={T.xsMedium}>View 360</Text>
+            <Icon name="cube" size={18} />
+          </Press>
+          <Press onPress={add} style={styles.addBtn}>
+            <Text style={[T.smallMedium, { color: C.paper }]}>Add to bag</Text>
+            <Icon name="bag" size={18} color={C.paper} />
+          </Press>
         </View>
       </View>
     </View>
   );
 }
 
+const shadow = Platform.OS === 'web' ? ({ boxShadow: '0 10px 30px rgba(26,23,18,0.08)' } as any) : { shadowColor: '#1a1712', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } };
 const styles = StyleSheet.create({
-  catPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.ink, height: 32, paddingHorizontal: 12, borderRadius: 16, marginTop: 10 },
-  menu: { position: 'absolute', right: 16, width: 200, backgroundColor: C.paper, borderRadius: 18, paddingVertical: 6, borderWidth: 1, borderColor: C.hair, ...(Platform.OS === 'web' ? ({ boxShadow: '0 16px 40px rgba(0,0,0,0.12)' } as any) : {}) },
-  menuRow: { height: 40, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  card: { position: 'absolute', left: 16, right: 16, borderRadius: 26, padding: 20, paddingTop: 18, backgroundColor: 'rgba(251,250,247,0.94)', ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px)', boxShadow: '0 10px 30px rgba(26,23,18,0.07)' } as any) : {}) },
-  thumb: { width: 54, height: 54, borderRadius: 14, backgroundColor: C.studio, padding: 6 },
-  plus: { position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.paper },
-  shop: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.ink, height: 44, paddingLeft: 20, paddingRight: 6, borderRadius: 22 },
-  shopChip: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 12, height: 32, borderRadius: 16, justifyContent: 'center' },
+  loc: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
+  search: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#ECDECD', alignItems: 'center', justifyContent: 'center' },
+  catPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.ink, height: 36, paddingLeft: 14, paddingRight: 16, borderTopLeftRadius: 18, borderBottomLeftRadius: 18 },
+  hide: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.white, height: 36, paddingLeft: 16, paddingRight: 14, borderTopRightRadius: 18, borderBottomRightRadius: 18 },
+  chip: { height: 36, paddingHorizontal: 16, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)', ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(12px)' } as any) : {}) },
+  count: { fontFamily: F.bold, fontSize: 48, lineHeight: 54, color: C.ink, letterSpacing: -1 },
+  nav: { width: 44, height: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center', ...shadow },
+  card: { position: 'absolute', left: 16, right: 16, borderRadius: 21, padding: 12, backgroundColor: 'rgba(251,250,247,0.94)', ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px)', boxShadow: '0 10px 30px rgba(26,23,18,0.08)' } as any) : {}) },
+  photo: { width: 46, height: 48, borderRadius: 12, backgroundColor: C.studio, padding: 4, overflow: 'hidden' },
+  name: { fontFamily: F.bold, fontSize: 18, lineHeight: 26, color: C.ink, letterSpacing: -0.18 },
+  soft44: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#EDEBE9', alignItems: 'center', justifyContent: 'center' },
+  addBtn: { flex: 1, height: 44, borderRadius: 24, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

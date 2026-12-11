@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, withSequence, Easing, interpolate, Extrapolation, FadeIn, FadeOut, FadeInUp } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSpring, withSequence, Easing, FadeIn, FadeInUp } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { play } from '../src/sound';
 import Svg, { Path, Rect, Polygon } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +32,7 @@ function Paper({ order }: { order: NonNullable<ReturnType<typeof useOrder>> }) {
     </View>
   );
   return (
-    <View style={{ padding: 20, paddingBottom: 14, backgroundColor: '#FBFAF6' }}>
+    <View style={{ padding: 20, paddingBottom: 14 }}>
       <Text style={[T.h7Semi, { letterSpacing: 2.6 }]}>ISRAEL AJALA</Text>
       <Text style={[T.xxsMedium, { letterSpacing: 3, color: '#4A463F' }]}>DESIGN STUDIO</Text>
       <View style={{ height: 14 }} />
@@ -79,50 +81,71 @@ function Paper({ order }: { order: NonNullable<ReturnType<typeof useOrder>> }) {
 
 const useOrder = () => useStore((s) => s.order);
 
+const NOISE = Platform.OS === 'web'
+  ? `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`
+  : undefined;
+
 export default function Receipt() {
   const order = useOrder();
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, PHONE_W);
   const insets = useSafeAreaInsets();
-  const PW = W - 96;
+  const PW = W - 72;
   const [h, setH] = React.useState(0);
-  const feed = useSharedValue(0);
-  const cut = useSharedValue(0);
+  const feed = useSharedValue(0); // 0→1 paper fed out of the slot
+  const unfurl = useSharedValue(0); // 0 curled → 1 flat
+  const tear = useSharedValue(0);
   const fall = useSharedValue(0);
   const [state, setState] = React.useState<'printing' | 'printed' | 'saving' | 'saved'>('printing');
   const paperRef = React.useRef<any>(null);
-  const SLOT = insets.top + 132;
+  const SLOT = insets.top + 104;
+  const BAR = Math.max(insets.bottom, 16) + 84;
+  const AREA = height - (SLOT + 26) - BAR - 8;
+  const fit = h ? Math.min(1, (AREA - 6) / (h + 10)) : 1;
 
   React.useEffect(() => { if (!order) router.replace('/'); }, []);
   React.useEffect(() => {
     if (!h) return;
-    const steps = Math.round(h / 15);
+    const steps = Math.round(h / 14);
+    play('print');
     feed.set(withTiming(1, { duration: 2600, easing: Easing.steps(steps, true) }));
-    const t1 = setTimeout(() => { setState('printed'); haptic.success(); }, 2700);
-    const iv = setInterval(() => haptic.select(), 220);
-    const t2 = setTimeout(() => clearInterval(iv), 2600);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearInterval(iv); };
+    const iv = setInterval(() => haptic.select(), 240);
+    const t1 = setTimeout(() => {
+      clearInterval(iv);
+      // the curled paper relaxes and folds out flat
+      unfurl.set(withSpring(1, { duration: 900, dampingRatio: 0.62 }));
+      haptic.success();
+      setState('printed');
+    }, 2700);
+    return () => { clearTimeout(t1); clearInterval(iv); };
   }, [h]);
 
-  const clip = useAnimatedStyle(() => ({ height: fall.get() > 0 ? h + 10 : Math.max(0, feed.get() * (h + 10)) }));
-  const fallOut = useAnimatedStyle(() => ({}));
-  const paper = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: fall.get() * height * 0.62 },
-      { rotate: `${interpolate(feed.get(), [0, 0.5, 1], [0.5, -0.6, 0]) + fall.get() * -11}deg` },
-      { scale: 1 - fall.get() * 0.45 },
-    ],
-    opacity: 1 - fall.get() * 0.92,
-  }));
-  const blade = useAnimatedStyle(() => ({ transform: [{ translateX: interpolate(cut.get(), [0, 1], [-30, W - 40]) }], opacity: cut.get() > 0 && cut.get() < 1 ? 1 : 0 }));
-  const cutLine = useAnimatedStyle(() => ({ width: cut.get() * (W - 40), opacity: fall.get() > 0.4 ? 0 : 1 }));
+  const clip = useAnimatedStyle(() => ({ height: Math.max(0, feed.get() * (h + 10)) * (1 - 0) }));
+  const paper = useAnimatedStyle(() => {
+    const u = unfurl.get();
+    const sway = Math.sin(feed.get() * Math.PI * 3) * (1 - u) * 0.6;
+    const sc = 1 + (fit - 1) * u;
+    return {
+      transform: [
+        { perspective: 700 },
+        { translateY: tear.get() * 7 + fall.get() * height * 0.7 },
+        { rotateX: `${(1 - u) * -26}deg` },
+        { rotate: `${sway + fall.get() * -12}deg` },
+        { scale: sc * (1 - fall.get() * 0.4) },
+      ],
+      opacity: 1 - fall.get() * 0.95,
+    };
+  });
+  const curlShade = useAnimatedStyle(() => ({ opacity: (1 - unfurl.get()) * 0.9 }));
+  const tornTop = useAnimatedStyle(() => ({ opacity: tear.get() }));
+  const slotTear = useAnimatedStyle(() => ({ opacity: tear.get() > 0 && fall.get() < 0.5 ? 1 : 0 }));
 
   const download = async () => {
     try {
       if (Platform.OS === 'web') {
         const html2canvas = (await import('html2canvas')).default;
         const node = paperRef.current as HTMLElement;
-        const canvas = await html2canvas(node, { backgroundColor: '#FBFAF6', scale: 3 });
+        const canvas = await html2canvas(node, { backgroundColor: '#FAF8F3', scale: 3 });
         const a = document.createElement('a');
         a.download = `Receipt-${order?.id}.png`;
         a.href = canvas.toDataURL('image/png');
@@ -137,54 +160,69 @@ export default function Receipt() {
     } catch (e) { console.warn(e); }
   };
 
-  const save = async () => {
+  const save = () => {
     if (state !== 'printed') return;
     setState('saving');
+    download(); // capture runs alongside the tear
+    play('tear');
     haptic.medium();
-    download(); // capture runs alongside the cut
-    cut.set(withTiming(1, { duration: 360, easing: EASE_OUT }, () => {}));
-    setTimeout(() => { haptic.light(); fall.set(withTiming(1, { duration: 760, easing: Easing.bezier(0.55, 0, 0.75, 0.3) })); }, 380);
-    setTimeout(() => { setState('saved'); haptic.success(); }, 1150);
+    // a short tug while the fibres give, then it drops free
+    tear.set(withSequence(withTiming(0.6, { duration: 260, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 140, easing: EASE_OUT })));
+    setTimeout(() => { haptic.light(); fall.set(withTiming(1, { duration: 760, easing: Easing.bezier(0.55, 0, 0.75, 0.3) })); }, 430);
+    setTimeout(() => { setState('saved'); haptic.success(); }, 1200);
   };
 
   if (!order) return <View style={{ flex: 1, backgroundColor: '#161513' }} />;
+  const zig = (y0: number, y1: number) => `0,${y0} ` + Array.from({ length: 31 }, (_, i) => `${((i * PW) / 30).toFixed(1)},${i % 2 ? y1 : y0}`).join(' ') + ` ${PW},${y0}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#161513' }}>
-      <View style={{ position: 'absolute', left: -20, top: 220, width: 440, height: 440, borderRadius: 220, backgroundColor: 'rgba(181,88,47,0.18)', ...(Platform.OS === 'web' ? ({ filter: 'blur(90px)' } as any) : {}) }} />
-      <View style={{ paddingTop: insets.top + 18, paddingHorizontal: 20 }}>
+      <View style={{ position: 'absolute', left: -20, top: 220, width: 440, height: 440, borderRadius: 220, backgroundColor: 'rgba(181,88,47,0.16)', ...(Platform.OS === 'web' ? ({ filter: 'blur(90px)' } as any) : {}) }} />
+      <View style={{ paddingTop: insets.top + 14, paddingHorizontal: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color={C.white} stroke={2.4} /></View>
+          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={13} color={C.white} stroke={2.4} /></View>
           <Text style={[T.smallMedium, { color: C.ivory }]}>Payment approved</Text>
         </View>
-        <Animated.Text key={state === 'saved' ? 's' : state === 'printing' ? 'p' : 'd'} entering={FadeIn.duration(260)} style={[T.h5Semi, { color: C.paper, marginTop: 4 }]}>
-          {state === 'printing' ? 'Printing your receipt…' : state === 'saved' ? 'Receipt saved' : 'Your receipt is ready'}
+        <Animated.Text key={state === 'saved' ? 's' : state === 'printing' ? 'p' : 'd'} entering={FadeIn.duration(260)} style={[T.h5Semi, { color: C.paper, marginTop: 2 }]}>
+          {state === 'printing' ? 'Your receipt is printing' : state === 'saved' ? 'Receipt saved' : 'Your receipt is ready'}
         </Animated.Text>
       </View>
 
-      {/* paper, fed out from under the slot */}
-      <View style={{ position: 'absolute', top: SLOT + 22, left: 0, right: 0, bottom: 0, overflow: 'hidden' }} pointerEvents="none">
-        <Animated.View style={[{ position: 'absolute', left: (W - PW) / 2, top: 0, width: PW, overflow: state === 'printing' ? 'hidden' : 'visible' }, clip]}>
-        <Animated.View style={[{ width: PW, transformOrigin: ['50%', '0%', 0] } as any, paper]}>
-          <View ref={paperRef} collapsable={false} onLayout={(e) => !h && setH(e.nativeEvent.layout.height + 8)}>
-            <Paper order={order} />
-          </View>
-          <Svg width={PW} height={8} viewBox={`0 0 ${PW} 8`}>
-            <Polygon points={`0,0 ${PW},0 ` + Array.from({ length: 31 }, (_, i) => `${(PW - (i * PW) / 30).toFixed(1)},${i % 2 ? 7.5 : 0}`).join(' ')} fill="#FBFAF6" />
-          </Svg>
+      {/* paper fed out from under the slot; stops above the action bar */}
+      <View style={{ position: 'absolute', top: SLOT + 26, left: 0, right: 0, height: AREA + (state === 'saving' || state === 'saved' ? BAR + 40 : 0), overflow: 'hidden' }} pointerEvents="none">
+        <Animated.View style={[{ position: 'absolute', left: (W - PW) / 2, top: 0, width: PW, overflow: 'hidden' }, state === 'printing' ? clip : { height: h + 20 }]}>
+          <Animated.View style={[{ width: PW, transformOrigin: ['50%', '0%', 0] } as any, paper]}>
+            <View style={[styles.sheet, NOISE ? ({ backgroundImage: `${NOISE}, linear-gradient(90deg, rgba(0,0,0,0.035), rgba(255,255,255,0) 8%, rgba(255,255,255,0) 92%, rgba(0,0,0,0.035))` } as any) : null]}>
+              <View ref={paperRef} collapsable={false} onLayout={(e) => !h && setH(e.nativeEvent.layout.height + 8)} style={{ opacity: 0.93 }}>
+                <Paper order={order} />
+              </View>
+              {/* curl shading while the strip is still rolled */}
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, curlShade]}>
+                <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(60,45,30,0.10)', 'rgba(30,22,15,0.32)']} locations={[0, 0.55, 0.85, 1]} style={StyleSheet.absoluteFill} />
+              </Animated.View>
+              <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: -1 }, tornTop]}>
+                <Svg width={PW} height={6} viewBox={`0 0 ${PW} 6`}><Polygon points={zig(6, 0)} fill="#161513" /></Svg>
+              </Animated.View>
+            </View>
+            <Svg width={PW} height={8} viewBox={`0 0 ${PW} 8`}>
+              <Polygon points={`0,0 ${PW},0 ` + Array.from({ length: 31 }, (_, i) => `${(PW - (i * PW) / 30).toFixed(1)},${i % 2 ? 7.5 : 0}`).join(' ')} fill="#FAF8F3" />
+            </Svg>
+          </Animated.View>
         </Animated.View>
-        </Animated.View>
+        {/* paper shadow under the slot lip */}
+        <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 14 }} />
       </View>
 
       {/* printer */}
       <View style={[styles.printer, { top: SLOT }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: state === 'printing' ? '#E3A33B' : C.live }} />
-          <Text style={{ fontFamily: F.mono, fontSize: 8, color: '#A8A398', letterSpacing: 1.6 }}>{state === 'printing' ? 'PRINTING' : 'PRINTED'}</Text>
+          <Text style={{ fontFamily: F.mono, fontSize: 8, color: '#A8A398', letterSpacing: 1.6 }}>{state === 'printing' ? 'PRINTING' : state === 'saving' || state === 'saved' ? 'TORN' : 'PRINTED'}</Text>
         </View>
         <View style={styles.mouth} />
-        <Animated.View style={[styles.cutLine, cutLine]} />
-        <Animated.View style={[styles.blade, blade]}><Text style={{ color: '#E3A33B', fontSize: 14 }}>✂</Text></Animated.View>
+        <Animated.View style={[{ position: 'absolute', left: 18, right: 18, bottom: -4 }, slotTear]}>
+          <Svg width={W - 76} height={5} viewBox={`0 0 ${W - 76} 5`}><Polygon points={Array.from({ length: 33 }, (_, i) => `${((i * (W - 76)) / 32).toFixed(1)},${i % 2 ? 5 : 0}`).join(' ') + ` ${W - 76},0`} fill="#FAF8F3" /></Svg>
+        </Animated.View>
       </View>
 
       {state === 'saved' ? (
@@ -194,28 +232,27 @@ export default function Receipt() {
         </Animated.View>
       ) : null}
 
-      {state !== 'printing' ? (
-        <Animated.View entering={FadeIn.duration(300)} style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 16) + 8, flexDirection: 'row', gap: 10 }}>
-          <Press onPress={save} disabled={state !== 'printed'} style={[styles.save, state !== 'printed' && { opacity: 0.6 }]}>
-            <Icon name="download" size={18} />
-            <Text style={T.smallMedium}>{state === 'saved' ? 'Saved to device' : 'Save to device'}</Text>
-          </Press>
-          <Press onPress={() => router.replace('/track')} style={styles.track}>
-            <Icon name="truck" size={18} color={C.paper} />
-            <Text style={[T.smallMedium, { color: C.paper }]}>Track</Text>
-          </Press>
-        </Animated.View>
-      ) : null}
+      {/* action bar: Save = primary, Track = secondary */}
+      <LinearGradient pointerEvents="none" colors={['rgba(22,21,19,0)', '#161513']} locations={[0, 0.3]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: BAR + 24 }} />
+      <View style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 16) + 8, flexDirection: 'row', gap: 10 }}>
+        <Press onPress={save} disabled={state !== 'printed'} style={[styles.save, state === 'printing' && { opacity: 0.45 }]} accessibilityLabel="Save receipt to device">
+          <Icon name={state === 'saved' ? 'check' : 'download'} size={18} />
+          <Text style={T.smallSemi}>{state === 'saved' ? 'Saved to device' : 'Save to device'}</Text>
+        </Press>
+        <Press onPress={() => router.replace('/track')} style={styles.track} accessibilityLabel="Track order">
+          <Icon name="truck" size={18} color={C.paper} />
+          <Text style={[T.smallSemi, { color: C.paper }]}>Track</Text>
+        </Press>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  printer: { position: 'absolute', left: 20, right: 20, height: 34, borderRadius: 12, backgroundColor: '#3B3935', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingTop: 6, ...(Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(180deg,#55524C,#29271F)' } as any) : {}) },
+  sheet: { backgroundColor: '#FAF8F3', ...(Platform.OS === 'web' ? ({ boxShadow: '0 18px 40px rgba(0,0,0,0.45)' } as any) : {}) },
+  printer: { position: 'absolute', left: 20, right: 20, height: 34, borderRadius: 12, backgroundColor: '#3B3935', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingTop: 6, ...(Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(180deg,#55524C,#29271F)', boxShadow: '0 8px 20px rgba(0,0,0,0.4)' } as any) : {}) },
   mouth: { position: 'absolute', left: 18, right: 18, bottom: 5, height: 5, borderRadius: 3, backgroundColor: '#050505' },
-  cutLine: { position: 'absolute', left: 0, bottom: 2, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#E3A33B' },
-  blade: { position: 'absolute', bottom: -8, left: 0 },
   toast: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.paper, paddingHorizontal: 14, height: 36, borderRadius: 18 },
-  save: { flex: 1.6, height: 54, borderRadius: 27, backgroundColor: C.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  track: { flex: 1, height: 54, borderRadius: 27, borderWidth: 1, borderColor: 'rgba(251,250,247,0.5)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  save: { flex: 1.5, height: 54, borderRadius: 27, backgroundColor: C.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  track: { flex: 1, height: 54, borderRadius: 27, borderWidth: 1.5, borderColor: 'rgba(251,250,247,0.6)', backgroundColor: 'rgba(251,250,247,0.06)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

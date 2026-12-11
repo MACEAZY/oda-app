@@ -3,12 +3,13 @@ import { View, StyleSheet, Platform } from 'react-native';
 import Animated, { SharedValue, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Look, PRODUCTS } from '../data';
+import { PRODUCTS } from '../data';
+export type RunItem = { id: string; scale: number };
 
 /**
  * The runway: every look's hero piece stands on its own plinth, queued on a diagonal
- * that recedes up-left. `pos` is the (float) index of the look at the front.
- * Advancing walks the whole line forward one slot; the front piece steps out bottom-right.
+ * that recedes up-left. `pos` is the (float) index of the piece at the front.
+ * Swiping down sweeps the front piece out (down-right) and the one behind it steps forward.
  */
 const K = 0.74; // depth falloff per slot
 export const slotGeom = (s: number, W: number, A: number) => {
@@ -18,10 +19,10 @@ export const slotGeom = (s: number, W: number, A: number) => {
     return { x: W * (0.6 - 0.2 * d), y: A * (0.93 - 0.235 * d), sc: Math.pow(K, s), op: interpolate(s, [5.4, 6.6], [1, 0], Extrapolation.CLAMP) };
   }
   const e = -s; // 0..1 exiting
-  return { x: W * (0.6 + 0.62 * e), y: A * (0.93 + 0.14 * e), sc: 1 + 0.3 * e, op: 1 - e };
+  return { x: W * (0.6 + 0.3 * e), y: A * (0.93 + 0.55 * e), sc: 1 + 0.22 * e, op: 1 - e * e };
 };
 
-function Piece({ look, i, pos, W, A }: { look: Look; i: number; pos: SharedValue<number>; W: number; A: number }) {
+function Piece({ look, i, pos, W, A }: { look: RunItem; i: number; pos: SharedValue<number>; W: number; A: number }) {
   const bw = W * 0.5 * look.scale;
   const bh = A * 0.5 * (look.scale > 1.1 ? 0.72 : 1);
   const pw = Math.min(bw * 0.92, W * 0.46);
@@ -35,7 +36,7 @@ function Piece({ look, i, pos, W, A }: { look: Look; i: number; pos: SharedValue
     const bob = Math.sin(frac * Math.PI) * 8 * g.sc; // a step mid-walk
     return { opacity: g.op, transform: [{ translateX: g.x - bw / 2 }, { translateY: g.y - bh - bob }, { scale: g.sc }] };
   });
-  const p = PRODUCTS[look.hero];
+  const p = PRODUCTS[look.id];
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: bw, height: H, zIndex: 100 - i, transformOrigin: ['50%', `${(bh / H) * 100}%`, 0] } as any, st]}>
       {/* plinth: drum + top ellipse centred on the base line (y = bh) */}
@@ -53,11 +54,11 @@ function Piece({ look, i, pos, W, A }: { look: Look; i: number; pos: SharedValue
   );
 }
 
-export function Procession({ looks, pos, W, A }: { looks: Look[]; pos: SharedValue<number>; W: number; A: number }) {
+export function Procession({ looks, pos, W, A }: { looks: RunItem[]; pos: SharedValue<number>; W: number; A: number }) {
   return (
     <View pointerEvents="none" style={{ width: W, height: A }}>
       {looks.map((l, i) => (
-        <Piece key={l.id} look={l} i={i} pos={pos} W={W} A={A} />
+        <Piece key={l.id + i} look={l} i={i} pos={pos} W={W} A={A} />
       ))}
     </View>
   );
