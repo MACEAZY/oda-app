@@ -83,9 +83,11 @@ export default function Edits() {
                 <View style={{ position: 'absolute', right: 8, top: 8 }}>
                   <IconButton name="heart" size={30} border={false} color={saved.includes(id) ? C.clay : C.ink} iconSize={15} onPress={() => { haptic.light(); actions.toggleSave(id); }} label={`Save ${p.name}`} />
                 </View>
-                <Text style={[T.xxsMedium, { color: C.muted, marginTop: 10, letterSpacing: 0.6 }]}>NO. {String(i + 1).padStart(2, '0')} · {p.category.toUpperCase()}</Text>
-                <Text style={T.mediumSemi} numberOfLines={1}>{p.name}</Text>
-                <Text style={[T.xsMedium]}>{money(p.price)}</Text>
+                <Press onPress={() => open(id)} scaleTo={1}>
+                  <Text style={[T.xxsMedium, { color: C.muted, marginTop: 10, letterSpacing: 0.6 }]}>NO. {String(i + 1).padStart(2, '0')} · {p.category.toUpperCase()}</Text>
+                  <Text style={T.mediumSemi} numberOfLines={1}>{p.name}</Text>
+                  <Text style={[T.xsMedium]}>{money(p.price)}</Text>
+                </Press>
               </Animated.View>
             );
             if (i === 3 && f === 0)
@@ -97,7 +99,7 @@ export default function Edits() {
                     <View style={{ flex: 1, padding: 18, justifyContent: 'space-between' }}>
                       <View>
                         <Overline color="#6B4E3A">Wall art · new</Overline>
-                        <Text style={[T.h6Semi, { color: '#2A1E16' }]}>The Frame Rack</Text>
+                        <Text style={[T.h7Semi, { color: '#2A1E16' }]}>The Frame Rack</Text>
                         <Text style={[T.xs, { color: '#6B4E3A', width: 150 }]}>Spin the rack, pull a print, flip it over.</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -105,7 +107,7 @@ export default function Edits() {
                         <Icon name="right" size={14} color="#2A1E16" />
                       </View>
                     </View>
-                    <View style={{ position: 'absolute', right: 14, top: 18, bottom: 18, width: 150, flexDirection: 'row', gap: 8, transform: [{ rotate: '-4deg' }] }}>
+                    <View style={{ position: 'absolute', right: 14, top: 22, bottom: 22, width: 118, flexDirection: 'row', gap: 8, transform: [{ rotate: '-4deg' }] }}>
                       <View style={{ flex: 1, paddingTop: 18 }}><FrameThumb art={ART[0].img} /></View>
                       <View style={{ flex: 1 }}><FrameThumb art={ART[2].img} color="#222020" /></View>
                     </View>
