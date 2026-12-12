@@ -9,8 +9,10 @@ import { IMG } from '../src/data';
 import { C, T, F } from '../src/theme';
 import { Press, PrimaryButton, haptic } from '../src/components/ui';
 
-export const markWelcomed = () => { try { if (Platform.OS === 'web') localStorage.setItem('oda.welcomed', '1'); } catch {} };
-export const wasWelcomed = () => { try { return Platform.OS === 'web' ? localStorage.getItem('oda.welcomed') === '1' : true; } catch { return true; } };
+// Web remembers across visits; native shows it once per app launch (no storage package needed in Expo Go).
+let seenThisLaunch = false;
+export const markWelcomed = () => { seenThisLaunch = true; try { if (Platform.OS === 'web') localStorage.setItem('oda.welcomed', '1'); } catch {} };
+export const wasWelcomed = () => { if (seenThisLaunch) return true; try { return Platform.OS === 'web' ? localStorage.getItem('oda.welcomed') === '1' : false; } catch { return true; } };
 
 /** First launch: a calm Doha morning room, the brand, one clear way in. */
 export default function Welcome() {
