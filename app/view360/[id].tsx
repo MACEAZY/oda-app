@@ -10,6 +10,8 @@ import { C, T, F, money, PHONE_W } from '../../src/theme';
 import { Press, Swatches, TintedImage, haptic, uriOf } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
 import { actions, useStore } from '../../src/store';
+import { SPINS, SPIN_BG } from '../../src/spins';
+import { SpinViewer } from '../../src/components/SpinViewer';
 
 /**
  * View 360: pieces with a 3D model spin in <model-viewer> (drag to orbit).
@@ -23,12 +25,13 @@ export default function View360() {
   const insets = useSafeAreaInsets();
   const saved = useStore((s) => s.saved).includes(p.id);
   const [fin, setFin] = React.useState(0);
-  const has3D = Platform.OS === 'web' && !!p.model;
+  const frames = SPINS[p.id];
+  const has3D = !frames && Platform.OS === 'web' && !!p.model;
   React.useEffect(() => { if (has3D) import('@google/model-viewer').catch(() => {}); }, [has3D]);
 
   const ang = useSharedValue(0);
   React.useEffect(() => {
-    if (!has3D) ang.set(withRepeat(withTiming(360, { duration: 9000, easing: Easing.linear }), -1, false));
+    if (!has3D && !frames) ang.set(withRepeat(withTiming(360, { duration: 9000, easing: Easing.linear }), -1, false));
   }, []);
   const startA = useSharedValue(0);
   const pan = Gesture.Pan()
@@ -52,18 +55,36 @@ export default function View360() {
   const f = p.finishes[fin];
   const add = () => { haptic.medium(); actions.add({ key: p.id + f.name, productId: p.id, name: p.name, variant: f.name, price: p.price, img: p.img }); };
 
+  // Studio spin: the frames sit full-bleed and the screen continues their backdrop above and below.
+  const PANEL_H = p.finishes.length > 1 ? 250 : 210;
+  const stageTop = insets.top + 60;
+  const spinTop = stageTop + Math.max(0, (height - PANEL_H - stageTop - W) / 2);
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#EFE9E1' }}>
-      <View style={[StyleSheet.absoluteFill, { top: '46%', backgroundColor: '#F6F2EC' }]} />
+    <View style={{ flex: 1, backgroundColor: frames ? SPIN_BG.bottom : '#EFE9E1' }}>
+      {frames ? (
+        <>
+          <View style={[StyleSheet.absoluteFill, { bottom: undefined, height: spinTop + 1, backgroundColor: SPIN_BG.top }]} />
+          <View style={{ position: 'absolute', top: spinTop, left: 0 }}>
+            <SpinViewer frames={frames} size={W} edge={SPIN_BG} />
+            <View style={[styles.hint, { bottom: 22, left: 16, alignSelf: 'auto' }]} pointerEvents="none">
+              <Icon name="rotate" size={14} color={C.ink} />
+              <Text style={[T.xxsMedium, { color: C.ink }]}>Drag to spin</Text>
+            </View>
+          </View>
+        </>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { top: '46%', backgroundColor: '#F6F2EC' }]} />
+      )}
       <View style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 5 }}>
         <Press onPress={() => router.back()} style={styles.round} accessibilityLabel="Close"><Icon name="close" size={18} /></Press>
-        <View style={styles.badge}><Icon name="cube" size={14} /><Text style={T.xsMedium}>360° view</Text></View>
+        <View style={styles.badge}><Icon name="cube" size={14} /><Text style={T.xsMedium}>{frames ? '360° studio spin' : '360° view'}</Text></View>
         <Press onPress={() => { haptic.light(); actions.toggleSave(p.id); }} style={styles.round} accessibilityLabel="Save">
           <Icon name="heart" size={18} color={saved ? C.clay : C.ink} fill={saved ? C.clay : undefined} />
         </Press>
       </View>
 
-      <View style={{ position: 'absolute', top: insets.top + 70, left: 0, width: W, height: stageH }}>
+      {frames ? null : <View style={{ position: 'absolute', top: insets.top + 70, left: 0, width: W, height: stageH }}>
         {has3D ? (
           React.createElement('model-viewer' as any, {
             src: p.model, alt: p.name, 'camera-controls': true, 'auto-rotate': true, 'auto-rotate-delay': 0, 'rotation-per-second': '24deg',
@@ -90,7 +111,7 @@ export default function View360() {
           <Icon name="rotate" size={14} color={C.muted} />
           <Text style={[T.xxsMedium, { color: C.muted }]}>Drag to spin</Text>
         </Animated.View>
-      </View>
+      </View>}
 
       <View style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <Text style={[T.xxsMedium, { color: C.muted, letterSpacing: 0.6 }]}>{catLabel(p.category).toUpperCase()} · {p.dims.w} × {p.dims.d} × {p.dims.h} CM</Text>
@@ -101,7 +122,7 @@ export default function View360() {
         {p.finishes.length > 1 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
             <Swatches colors={p.finishes.map((x) => x.color)} value={fin} onChange={setFin} size={26} />
-            <Text style={[T.xsMedium, { color: C.muted }]}>{f.name}</Text>
+            <Text style={[T.xsMedium, { color: C.muted }]}>{frames && fin > 0 ? `${f.name} · spin shown in ${p.finishes[0].name}` : f.name}</Text>
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
