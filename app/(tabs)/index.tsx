@@ -125,8 +125,8 @@ export default function Runway() {
       {/* header */}
       <View style={{ position: 'absolute', top, left: 20, right: 16, height: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={styles.loc}>
-          <Icon name="pin" size={16} color={C.ink} />
-          <Text style={[T.smallSemi, { color: '#1E1E21' }]}>Al Waab, Doha</Text>
+          <Image source={require('../../assets/img/avatar.webp')} style={styles.avatar} contentFit="cover" />
+          <Text style={[T.smallMedium, { color: '#1E1E21' }]}>Welcome, Israel</Text>
         </View>
         <Press onPress={() => router.navigate({ pathname: '/explore', params: { q: '1' } })} accessibilityLabel="Search" style={styles.search}>
           <Icon name="search" size={18} />
@@ -226,7 +226,8 @@ export default function Runway() {
 
 const shadow = Platform.OS === 'web' ? ({ boxShadow: '0 10px 30px rgba(26,23,18,0.08)' } as any) : { shadowColor: '#1a1712', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } };
 const styles = StyleSheet.create({
-  loc: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
+  loc: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 39, paddingLeft: 4, paddingRight: 12, borderRadius: 22, backgroundColor: '#ECDECD' },
+  avatar: { width: 31, height: 31, borderRadius: 16 },
   search: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#ECDECD', alignItems: 'center', justifyContent: 'center' },
   catPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.ink, height: 36, paddingLeft: 14, paddingRight: 16, borderTopLeftRadius: 18, borderBottomLeftRadius: 18 },
   hide: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.white, height: 36, paddingLeft: 16, paddingRight: 14, borderTopRightRadius: 18, borderBottomRightRadius: 18 },
