@@ -5,14 +5,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMG, ADDRESS } from '../src/data';
 import { F, PHONE_W } from '../src/theme';
 import { Press, haptic } from '../src/components/ui';
 import { Icon } from '../src/components/Icon';
 import { useStore, actions } from '../src/store';
-import { DeliveryTruck } from '../src/components/DeliveryTruck';
+import { DeliveryVehicle, VEHICLE } from '../src/components/DeliveryVehicles';
 
 // V2 · Noir palette
 const N = { void: '#0B0B0C', carbon: '#141416', graphite: '#1E1E21', steel: '#2C2C30', bone: '#F3F0EA', mist: '#8E8C88', primary: '#F0DC46', ember: '#FF5B37', oak: '#C9A27A' };
@@ -81,6 +81,9 @@ export default function Track() {
   const W = Math.min(width, PHONE_W);
   const insets = useSafeAreaInsets();
   const order = useStore((s) => s.order);
+  const { m } = useLocalSearchParams<{ m?: string }>(); // ?m=car|rider|truck previews a vehicle
+  const method = (m === 'car' || m === 'rider' || m === 'truck' ? m : order?.method) ?? 'truck';
+  const V = VEHICLE[method];
   const sx = W / 394;
   const RH = 700 * sx;
   const mapTop = insets.top + 40;
@@ -91,14 +94,14 @@ export default function Track() {
   const heading = useSharedValue(-Math.PI / 2);
   const brake = useSharedValue(0);
   const pulse = useSharedValue(0);
-  const [eta, setEta] = React.useState(18);
+  const [eta, setEta] = React.useState(V.eta);
   const [done, setDone] = React.useState(T0);
   const [arrived, setArrived] = React.useState(false);
 
   React.useEffect(() => { pulse.set(withRepeat(withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) }), -1, false)); }, []);
 
   // drive: accelerate to a cruise speed that drops in bends; gentle stop at the door
-  const CRUISE = (T_HOME - T0) / 52; // ≈ 52 s door to door
+  const CRUISE = (T_HOME - T0) / (52 * V.eta / 18); // ≈ 52 s door to door for the truck; car and bike are quicker
   useFrameCallback((f) => {
     const dt = Math.min(0.05, (f.timeSincePreviousFrame ?? 16) / 1000);
     const t = prog.get();
@@ -128,7 +131,7 @@ export default function Track() {
     if (v === p) return;
     const t = v / 200;
     scheduleOnRN(setDone, t);
-    scheduleOnRN(setEta, Math.max(0, Math.round(18 * (T_HOME - t) / (T_HOME - T0))));
+    scheduleOnRN(setEta, Math.max(0, Math.round(V.eta * (T_HOME - t) / (T_HOME - T0))));
     if (t >= T_HOME - 0.002) scheduleOnRN(setArrived, true);
   });
   React.useEffect(() => { if (arrived) { haptic.success(); actions.toast('Yousef has arrived at your door'); } }, [arrived]);
@@ -137,13 +140,14 @@ export default function Track() {
     const p = sample(prog.get());
     const h = heading.get();
     // shift from the centre line into the right-hand lane (right of the direction of travel)
-    const x = p.x - Math.sin(h) * LANE, y = p.y + Math.cos(h) * LANE;
+    const lane = method === 'rider' ? LANE * 0.8 : LANE;
+    const x = p.x - Math.sin(h) * lane, y = p.y + Math.cos(h) * lane;
     const sway = Math.sin(prog.get() * 900) * 0.15 * (speed.get() / CRUISE);
     return {
       transform: [
         { translateX: x * sx - 32 + sway },
         { translateY: y * sx - 92 },
-        { scale: sx * 0.66 },
+        { scale: sx * V.scale },
         { rotate: `${(h * 180) / Math.PI + 90}deg` },
       ],
     };
@@ -190,7 +194,7 @@ export default function Track() {
           <Text style={styles.labelS}>{ADDRESS.area}</Text>
         </View>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 64, height: 150, transformOrigin: ['50%', '61.3%', 0] } as any, van]}>
-          <DeliveryTruck brake={brake} />
+          <DeliveryVehicle method={method} brake={brake} />
         </Animated.View>
       </View>
       <LinearGradient pointerEvents="none" colors={[N.void, 'rgba(11,11,12,0.85)', 'rgba(11,11,12,0)']} locations={[0, 0.55, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 100 }} />
@@ -230,7 +234,7 @@ export default function Track() {
           <View style={styles.avatar}><Text style={{ fontFamily: F.bold, fontSize: 14, color: N.void }}>YK</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: F.bold, fontSize: 14, color: N.bone }}>Yousef K.</Text>
-            <Text style={{ fontFamily: F.medium, fontSize: 12, color: N.mist }}>Your courier · ODA truck 4821</Text>
+            <Text style={{ fontFamily: F.medium, fontSize: 12, color: N.mist }}>Your courier · {V.label}</Text>
           </View>
           <Press onPress={() => actions.toast('Message sent to Yousef')} style={styles.glassBtn} accessibilityLabel="Message courier"><Icon name="chat" size={18} color={N.bone} /></Press>
           <Press onPress={() => { haptic.light(); actions.toast('Calling Yousef…'); }} style={[styles.glassBtn, { backgroundColor: N.primary, borderWidth: 0 }]} accessibilityLabel="Call courier"><Icon name="phone" size={18} color={N.void} /></Press>

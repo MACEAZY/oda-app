@@ -1,39 +1,19 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, useWindowDimensions, ActivityIndicator } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, withSequence, interpolate, Extrapolation, FadeIn, FadeInDown, Easing } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, interpolate, FadeIn, FadeInDown } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADDRESS, DELIVERY_FEE } from '../src/data';
-import { C, T, money, PHONE_W, EASE_OUT, EASE_IN_OUT } from '../src/theme';
+import { C, T, money, PHONE_W, EASE_OUT } from '../src/theme';
 import { Chip, IconButton, Overline, Press, PrimaryButton, haptic } from '../src/components/ui';
 import { Icon, IconName } from '../src/components/Icon';
-import { actions, useStore, cartTotal, cartCount } from '../src/store';
+import { actions, useStore, cartTotal, cartCount, DeliveryMethod } from '../src/store';
 import { PackBox } from '../src/components/PackBox';
-import { FrameThumb } from '../src/components/FrameThumb';
 
+const METHODS: [DeliveryMethod, string][] = [['truck', 'Truck'], ['car', 'Car'], ['rider', 'Dispatch Rider']];
 const WINDOWS = ['Today · 2–4 PM', 'Tomorrow · AM', 'Sat 13'];
 const PAY: [IconName, string, string][] = [['card', 'Visa •••• 4417', 'Default'], ['bank', 'Bank transfer', 'Instant'], ['cash', 'Pay on delivery', '+ $5']];
-
-function Flyer({ line, i, n, S, drop }: { line: any; i: number; n: number; S: number; drop: any }) {
-  const st = useAnimatedStyle(() => {
-    const k = interpolate(drop.get(), [i * 0.22, i * 0.22 + 0.5], [0, 1], Extrapolation.CLAMP);
-    const e = Easing.bezierFn(0.5, 0, 0.75, 0)(k); // gravity
-    const sx = (i - (n - 1) / 2) * 90;
-    const ex = (i - (n - 1) / 2) * (S * 0.22);
-    return {
-      opacity: k > 0 ? 1 : 0,
-      transform: [{ translateX: sx + (ex - sx) * k }, { translateY: -S * 0.95 + (S * 0.95 + (i % 2 ? 10 : -10)) * e }, { rotate: `${(i % 2 ? 8 : -8) * (1 - k) + (i % 2 ? 4 : -5)}deg` }, { scale: 1.15 - 0.55 * k }],
-    };
-  });
-  return (
-    <Animated.View style={[{ position: 'absolute', left: S / 2 - 60 - 10, top: S / 2 - 70 - 10, width: 120, height: 140 }, st]}>
-      {line.frame ? <FrameThumb art={line.frame.art} color={line.frame.color} /> : <Image source={line.img} contentFit="contain" style={{ flex: 1 }} />}
-    </Animated.View>
-  );
-}
 
 export default function Checkout() {
   const { width, height } = useWindowDimensions();
@@ -43,30 +23,22 @@ export default function Checkout() {
   const subtotal = useStore(cartTotal);
   const count = useStore(cartCount);
   const S = W * 0.62;
-  const drop = useSharedValue(0);
-  const close = useSharedValue(0);
+  const close = useSharedValue(1); // box arrives already closed — contents stay private
   const tape = useSharedValue(0);
   const done = useSharedValue(0);
-  const [stage, setStage] = React.useState<'pack' | 'seal' | 'ready'>('pack');
+  const [stage, setStage] = React.useState<'seal' | 'ready'>('seal');
   const [win, setWin] = React.useState(0);
+  const [method, setMethod] = React.useState(0);
   const [pay, setPay] = React.useState(0);
   const [paying, setPaying] = React.useState(false);
   const [landed, setLanded] = React.useState(false);
   const one = useSharedValue(1);
-  const lines = React.useMemo(() => cart.slice(0, 4), []);
 
+  // seal straight away: tape runs across the closed box, then the box flies into the "Packed" card
   React.useEffect(() => {
     if (!cart.length) { router.replace('/'); return; }
-    const n = lines.length;
-    drop.set(withTiming(1, { duration: 900 + n * 200, easing: Easing.linear }, (f) => {
-      if (f) close.set(withTiming(1, { duration: 900, easing: EASE_IN_OUT }, (g) => g && scheduleOnRN(setStage, 'seal')));
-    }));
+    tape.set(withDelay(300, withTiming(1, { duration: 620, easing: EASE_OUT }, (f) => f && scheduleOnRN(finish))));
   }, []);
-  React.useEffect(() => {
-    if (stage !== 'seal') return;
-    const t = setTimeout(() => seal(), 3200); // auto-seal if the user doesn't slide
-    return () => clearTimeout(t);
-  }, [stage]);
 
   const finish = () => {
     haptic.medium();
@@ -74,25 +46,9 @@ export default function Checkout() {
     setTimeout(() => setStage('ready'), 250);
     setTimeout(() => setLanded(true), 950);
   };
-  const taped = React.useRef(false);
-  const tapeSound = () => { taped.current = true; }; // sealing is silent now — haptics carry it
-  const seal = () => {
-    if (stage !== 'seal') return;
-    tapeSound();
-    tape.set(withTiming(1, { duration: 520, easing: EASE_OUT }, (f) => f && scheduleOnRN(finish)));
-  };
-  const startY = useSharedValue(0);
-  const slide = Gesture.Pan()
-    .onBegin(() => { startY.set(tape.get()); scheduleOnRN(tapeSound); })
-    .onUpdate((e) => tape.set(Math.max(0, Math.min(1, startY.get() + e.translationY / S))))
-    .onEnd((e) => {
-      if (tape.get() > 0.55 || e.velocityY > 700) tape.set(withTiming(1, { duration: 220 }, (f) => f && scheduleOnRN(finish)));
-      else tape.set(withTiming(0, { duration: 260 }));
-    });
 
   const boxWrap = useAnimatedStyle(() => {
     const k = done.get();
-    const targetX = -W / 2 + 20 + 65 + S * 0; // card thumb centre
     return {
       transform: [
         { translateX: interpolate(k, [0, 1], [0, -(W / 2) + 20 + 18 + 62]) },
@@ -103,7 +59,6 @@ export default function Checkout() {
     };
   });
   const introTxt = useAnimatedStyle(() => ({ opacity: 1 - done.get() }));
-  const tab = useAnimatedStyle(() => ({ transform: [{ translateY: tape.get() * (S + 6) }] }));
 
   const total = subtotal + DELIVERY_FEE + (pay === 2 ? 5 : 0);
   const placeOrder = () => {
@@ -111,7 +66,7 @@ export default function Checkout() {
     haptic.medium();
     setPaying(true);
     setTimeout(() => {
-      actions.placeOrder(WINDOWS[win], PAY[pay][1]);
+      actions.placeOrder(WINDOWS[win], PAY[pay][1], METHODS[method][0]);
       haptic.success();
       router.replace('/receipt');
     }, 1400);
@@ -155,6 +110,10 @@ export default function Checkout() {
               </View>
               <Icon name="right" size={18} color={C.muted} />
             </View>
+            <Overline style={{ marginTop: 20, marginBottom: 8 }}>Delivery method</Overline>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {METHODS.map(([k, l], i) => <Chip key={k} label={l} on={i === method} onPress={() => { haptic.select(); setMethod(i); }} />)}
+            </View>
             <Overline style={{ marginTop: 20, marginBottom: 8 }}>Delivery window</Overline>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {WINDOWS.map((w, i) => <Chip key={w} label={w} on={i === win} onPress={() => { haptic.select(); setWin(i); }} />)}
@@ -179,30 +138,15 @@ export default function Checkout() {
         </ScrollView>
       ) : (
         <Animated.View style={[{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, alignItems: 'center' }, introTxt]}>
-          <Overline>{stage === 'pack' ? `Packing · ${count} pieces` : 'Sealing'}</Overline>
-          <Text style={[T.h4Semi, { marginTop: 4 }]}>{stage === 'pack' ? 'Wrapping your pieces' : 'Slide down to seal'}</Text>
+          <Overline>{`Packed · ${count} ${count === 1 ? 'piece' : 'pieces'}`}</Overline>
+          <Text style={[T.h4Semi, { marginTop: 4 }]}>Sealing your box</Text>
         </Animated.View>
       )}
 
       {/* the box — stays on screen and lands in the "Packed" card */}
-      {!landed ? <Animated.View pointerEvents={stage === 'seal' ? 'auto' : 'none'} style={[{ position: 'absolute', left: (W - S) / 2, top: height * 0.42 - S / 2 }, boxWrap]}>
-        <PackBox S={S} close={close} tape={tape}>
-          {lines.map((l, i) => <Flyer key={l.key} line={l} i={i} n={lines.length} S={S} drop={drop} />)}
-        </PackBox>
-        {stage === 'seal' ? (
-          <GestureDetector gesture={slide}>
-            <Animated.View style={[styles.tab, { left: S / 2 - 34, top: -42 }, tab]}>
-              <View style={styles.roll} />
-              <Icon name="down" size={16} color={C.white} />
-            </Animated.View>
-          </GestureDetector>
-        ) : null}
+      {!landed ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: (W - S) / 2, top: height * 0.42 - S / 2 }, boxWrap]}>
+        <PackBox S={S} close={close} tape={tape} />
       </Animated.View> : null}
-      {stage === 'seal' ? (
-        <Animated.View entering={FadeIn.delay(200)} style={{ position: 'absolute', bottom: Math.max(insets.bottom, 20) + 30, alignSelf: 'center' }}>
-          <Press onPress={seal} style={styles.hint}><Text style={[T.xsMedium, { color: C.white }]}>Drag the tape down · or tap to seal</Text></Press>
-        </Animated.View>
-      ) : null}
 
       {stage === 'ready' ? (
         <Animated.View entering={FadeInDown.delay(200).duration(380)} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
@@ -229,7 +173,4 @@ const styles = StyleSheet.create({
   ic: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.ivory, alignItems: 'center', justifyContent: 'center' },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: '#C9C2B6' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 14, backgroundColor: 'rgba(251,250,247,0.96)', borderTopWidth: 1, borderColor: C.hair },
-  tab: { position: 'absolute', width: 68, height: 36, borderRadius: 18, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
-  roll: { position: 'absolute', top: -14, width: 30, height: 14, borderTopLeftRadius: 15, borderTopRightRadius: 15, backgroundColor: '#A27A4C' },
-  hint: { backgroundColor: 'rgba(27,26,23,0.82)', paddingHorizontal: 16, height: 38, borderRadius: 19, justifyContent: 'center' },
 });

@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSpring, withSequence, Easing, FadeIn, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { play } from '../src/sound';
 import Svg, { Path, Rect, Polygon } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,57 +23,58 @@ const n2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, 
 const M = (s: object = {}) => [{ fontFamily: F.mono, fontSize: 10, lineHeight: 15, color: C.ink }, s];
 
 function Paper({ order }: { order: NonNullable<ReturnType<typeof useOrder>> }) {
-  const Dash = () => <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(27,26,23,0.5)', marginVertical: 8 }} />;
-  const KV = ({ l, r, muted, small }: { l: string; r?: string; muted?: boolean; small?: boolean }) => (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={M({ color: muted ? C.muted : C.ink, fontSize: small ? 9 : 10 })}>{l}</Text>
-      {r ? <Text style={M({ color: muted ? C.muted : C.ink })}>{r}</Text> : null}
+  // layout mirrors Figma "Receipt — Printed" (54:5645): 22 side padding, 34 top, 16 between blocks
+  const INK = '#141414', GREY = '#73736E';
+  const Dash = () => <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(20,20,20,0.55)' }} />;
+  const Row = ({ l, r, size = 11, color = INK, rColor }: { l: string; r: string; size?: number; color?: string; rColor?: string }) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+      <Text style={M({ fontSize: size, lineHeight: size + 3, color, flexShrink: 1 })} numberOfLines={1}>{l}</Text>
+      <Text style={M({ fontSize: size, lineHeight: size + 3, color: rColor ?? color })}>{r}</Text>
     </View>
   );
+  const stamp = (() => {
+    const d = new Date();
+    const mon = d.toLocaleString('en-GB', { month: 'short' }).toUpperCase();
+    return `${String(d.getDate()).padStart(2, '0')} ${mon} ${String(d.getFullYear()).slice(2)} · ${d.toTimeString().slice(0, 5)}`;
+  })();
+  const total = order.total;
   return (
-    <View style={{ padding: 20, paddingBottom: 14 }}>
-      <Text style={[T.h7Semi, { letterSpacing: 2.6 }]}>ISRAEL AJALA</Text>
-      <Text style={[T.xxsMedium, { letterSpacing: 3, color: '#4A463F' }]}>DESIGN STUDIO</Text>
-      <View style={{ height: 14 }} />
-      <KV l="ODA · ORDER SUMMARY" r={order.date} muted />
-      <KV l="ORDER NO." r={order.id} muted />
-      <KV l="DELIVERY" r={order.window.toUpperCase()} muted />
-      <Dash />
-      {order.lines.map((l) => (
-        <View key={l.key}>
-          <KV l={`${l.qty} × ${l.name.toUpperCase()}`} r={n2(l.price * l.qty)} />
-          <KV l={`    ${l.variant.toUpperCase()}`} muted small />
-        </View>
-      ))}
-      <Dash />
-      <KV l="SUBTOTAL" r={n2(order.subtotal)} />
-      <KV l="WHITE-GLOVE DELIVERY" r={n2(order.delivery)} />
-      <KV l="ASSEMBLY" r="0.00" />
-      <Dash />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={M({ fontFamily: F.monoMedium, fontSize: 11 })}>TOTAL</Text>
-        <Text style={[T.h6Semi, { fontFamily: F.bold }]}>${n2(order.total)}</Text>
+    <View style={{ paddingHorizontal: 22, paddingTop: 34, paddingBottom: 18, gap: 16 }}>
+      <View style={{ gap: 10 }}>
+        <Text style={{ fontFamily: F.extrabold, fontSize: 19, lineHeight: 20, color: INK }}>{'Israel Ajala\nDesign Studio'}</Text>
+        <Text style={{ fontFamily: F.medium, fontSize: 11, lineHeight: 14, color: GREY }}>Product designer · Open to work</Text>
       </View>
-      <Text style={M({ color: C.muted, fontSize: 9, textAlign: 'right' })}>PAID · {order.pay.toUpperCase()}</Text>
-      <Svg width="100%" height={34} viewBox="0 0 196 40" preserveAspectRatio="none" style={{ marginTop: 10 }}>
-        {BARS.map(([x, w], i) => <Rect key={i} x={x} y={0} width={w} height={40} fill={C.ink} />)}
+      <View style={{ gap: 10 }}>
+        <Dash />
+        <Row l={`ORDER ${order.id}`} r={stamp} size={10} rColor={GREY} />
+        {order.lines.map((l) => <Row key={l.key} l={`${l.name} ×${l.qty}`} r={n2(l.price * l.qty)} />)}
+        <Row l="Delivery · Doha" r={n2(order.delivery)} />
+        <Dash />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+          <Text style={M({ fontFamily: F.monoMedium, fontSize: 14, lineHeight: 18 })}>TOTAL USD</Text>
+          <Text style={{ fontFamily: F.bold, fontSize: 18, lineHeight: 28, color: C.ink }}>${total % 1 ? n2(total) : total.toLocaleString('en-US')}</Text>
+        </View>
+        <Text style={M({ fontSize: 10, lineHeight: 13, color: GREY })}>Paid · {order.pay}</Text>
+      </View>
+      <View style={{ gap: 10 }}>
+        <Dash />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Svg width={62} height={62} viewBox="0 0 29 29"><Path d={QR} stroke={INK} strokeWidth={1} /></Svg>
+          <View style={{ gap: 3 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 11, lineHeight: 14, color: INK }}>Scan for portfolio</Text>
+            <Text style={{ fontFamily: F.medium, fontSize: 10, lineHeight: 13, color: GREY }}>Contact me: +974 500 42941</Text>
+            <Text style={{ fontFamily: F.medium, fontSize: 10, lineHeight: 13, color: GREY }}>ajalaisrael2015@gmail.com</Text>
+          </View>
+        </View>
+        <Dash />
+      </View>
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        <Text style={{ fontFamily: F.extrabold, fontSize: 16, lineHeight: 20, color: INK }}>THANK YOU</Text>
+        <Text style={{ fontFamily: F.medium, fontSize: 10, lineHeight: 13, color: GREY }}>Doha, Qatar</Text>
+      </View>
+      <Svg width="100%" height={30} viewBox="0 0 196 30" preserveAspectRatio="none">
+        {BARS.map(([x, w], i) => <Rect key={i} x={x} y={0} width={w} height={30} fill={INK} />)}
       </Svg>
-      <Text style={M({ textAlign: 'center', fontSize: 9, letterSpacing: 1.5, marginTop: 4 })}>Contact me: +974 500 42941</Text>
-      <Dash />
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Svg width={78} height={78} viewBox="0 0 29 29">
-          <Path d={QR} stroke={C.ink} strokeWidth={1} />
-        </Svg>
-        <View style={{ flex: 1 }}>
-          <Text style={[T.xxsSemi, { letterSpacing: 0.6 }]}>OPEN TO WORK</Text>
-          <Text style={[T.xxs, { fontSize: 8.5, lineHeight: 12, color: '#4A463F' }]}>
-            I design scalable mobile apps, websites, and web applications with a focus on good user experience. I use AI tools to turn Figma designs into working prototypes, MVPs, and installable Android apps (APKs) so stakeholders can test their ideas sooner.
-          </Text>
-          <Text style={[T.xxsSemi, { fontSize: 9, marginTop: 3 }]}>ajalaisrael2015@gmail.com</Text>
-        </View>
-      </View>
-      <Text style={[T.mediumSemi, { textAlign: 'center', letterSpacing: 5, marginTop: 14 }]}>THANK YOU</Text>
-      <Text style={M({ textAlign: 'center', color: C.muted, fontSize: 9, letterSpacing: 2 })}>Doha, Qatar</Text>
     </View>
   );
 }
@@ -91,7 +91,7 @@ export default function Receipt() {
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, PHONE_W);
   const insets = useSafeAreaInsets();
-  const PW = W - 72;
+  const PW = W - 88;
   const [h, setH] = React.useState(0);
   const feed = useSharedValue(0); // 0→1 paper fed out of the slot
   const unfurl = useSharedValue(0); // 0 curled → 1 flat
@@ -162,7 +162,6 @@ export default function Receipt() {
     if (state !== 'printed') return;
     setState('saving');
     download(); // capture runs alongside the tear
-    play('tear');
     haptic.medium();
     // a short tug while the fibres give, then it drops free
     tear.set(withSequence(withTiming(0.6, { duration: 260, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 140, easing: EASE_OUT })));

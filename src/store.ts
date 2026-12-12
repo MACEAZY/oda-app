@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { ART } from './data';
 
 export type CartLine = { key: string; productId?: string; name: string; variant: string; price: number; qty: number; img: any; frame?: { art: any; color: string } };
+export type DeliveryMethod = 'truck' | 'car' | 'rider';
 export type Rect = { x: number; y: number; w: number; h: number };
 type State = {
   cart: CartLine[];
@@ -11,7 +12,7 @@ type State = {
   toast: { text: string; id: number } | null;
   heroRect: Rect | null; // grid → PDP shared element
   lookSheet: string | null;
-  order: { id: string; lines: CartLine[]; subtotal: number; delivery: number; total: number; date: string; window: string; pay: string } | null;
+  order: { id: string; lines: CartLine[]; subtotal: number; delivery: number; total: number; date: string; window: string; pay: string; method: DeliveryMethod } | null;
 };
 
 let state: State = {
@@ -71,12 +72,12 @@ export const actions = {
   setHeroRect(r: Rect | null) {
     state = { ...state, heroRect: r }; // no re-render needed
   },
-  placeOrder(window: string, pay: string) {
+  placeOrder(window: string, pay: string, method: DeliveryMethod = 'truck') {
     const subtotal = state.cart.reduce((s, l) => s + l.price * l.qty, 0);
     const d = new Date();
     const id = `ODA-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}-${String(Math.floor(1000 + Math.random() * 8999))}`;
     set({
-      order: { id, lines: state.cart, subtotal, delivery: 45, total: subtotal + 45, date: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(), window, pay },
+      order: { id, lines: state.cart, subtotal, delivery: 45, total: subtotal + 45, date: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(), window, pay, method },
       cart: [],
     });
   },
