@@ -80,6 +80,7 @@ function Paper({ order }: { order: NonNullable<ReturnType<typeof useOrder>> }) {
 }
 
 const useOrder = () => useStore((s) => s.order);
+const CURL3D = Platform.OS === 'web';
 
 const NOISE = Platform.OS === 'web'
   ? `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`
@@ -106,9 +107,8 @@ export default function Receipt() {
   React.useEffect(() => { if (!order) router.replace('/'); }, []);
   React.useEffect(() => {
     if (!h) return;
-    const steps = Math.round(h / 14);
-    play('print');
-    feed.set(withTiming(1, { duration: 2600, easing: Easing.steps(steps, true) }));
+    // linear feed; the stepped "line by line" look is done in the style (Easing.steps isn't reliable on the UI thread)
+    feed.set(withTiming(1, { duration: 2600, easing: Easing.linear }));
     const iv = setInterval(() => haptic.select(), 240);
     const t1 = setTimeout(() => {
       clearInterval(iv);
@@ -120,21 +120,19 @@ export default function Receipt() {
     return () => { clearTimeout(t1); clearInterval(iv); };
   }, [h]);
 
-  const clip = useAnimatedStyle(() => ({ height: Math.max(0, feed.get() * (h + 10)) * (1 - 0) }));
+  const steps = Math.max(1, Math.round(h / 14));
+  const clip = useAnimatedStyle(() => ({ height: Math.max(0, (Math.ceil(feed.get() * steps) / steps) * (h + 10)) }));
   const paper = useAnimatedStyle(() => {
     const u = unfurl.get();
     const sway = Math.sin(feed.get() * Math.PI * 3) * (1 - u) * 0.6;
     const sc = 1 + (fit - 1) * u;
-    return {
-      transform: [
-        { perspective: 700 },
-        { translateY: tear.get() * 7 + fall.get() * height * 0.7 },
-        { rotateX: `${(1 - u) * -26}deg` },
-        { rotate: `${sway + fall.get() * -12}deg` },
-        { scale: sc * (1 - fall.get() * 0.4) },
-      ],
-      opacity: 1 - fall.get() * 0.95,
-    };
+    const ty = tear.get() * 7 + fall.get() * height * 0.7;
+    const rot = `${sway + fall.get() * -12}deg`;
+    const s2 = sc * (1 - fall.get() * 0.4);
+    // web gets a real 3D curl; native fakes it with a vertical squash (rotateX + perspective can blank the view on device)
+    return CURL3D
+      ? { transform: [{ perspective: 700 }, { translateY: ty }, { rotateX: `${(1 - u) * -26}deg` }, { rotate: rot }, { scale: s2 }], opacity: 1 - fall.get() * 0.95 }
+      : { transform: [{ translateY: ty }, { rotate: rot }, { scaleX: s2 }, { scaleY: s2 * (0.9 + 0.1 * u) }], opacity: 1 - fall.get() * 0.95 };
   });
   const curlShade = useAnimatedStyle(() => ({ opacity: (1 - unfurl.get()) * 0.9 }));
   const tornTop = useAnimatedStyle(() => ({ opacity: tear.get() }));
@@ -188,12 +186,17 @@ export default function Receipt() {
         </Animated.Text>
       </View>
 
+      {/* invisible measuring copy, outside the clipped feed so it always lays out at full height */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: PW, opacity: 0 }} onLayout={(e) => { const v = e.nativeEvent.layout.height + 8; if (!h && v > 40) setH(v); }}>
+        <Paper order={order} />
+      </View>
+
       {/* paper fed out from under the slot; stops above the action bar */}
       <View style={{ position: 'absolute', top: SLOT + 26, left: 0, right: 0, height: AREA + (state === 'saving' || state === 'saved' ? BAR + 40 : 0), overflow: 'hidden' }} pointerEvents="none">
         <Animated.View style={[{ position: 'absolute', left: (W - PW) / 2, top: 0, width: PW, overflow: 'hidden' }, state === 'printing' ? clip : { height: h + 20 }]}>
           <Animated.View style={[{ width: PW, transformOrigin: ['50%', '0%', 0] } as any, paper]}>
             <View style={[styles.sheet, NOISE ? ({ backgroundImage: `${NOISE}, linear-gradient(90deg, rgba(0,0,0,0.035), rgba(255,255,255,0) 8%, rgba(255,255,255,0) 92%, rgba(0,0,0,0.035))` } as any) : null]}>
-              <View ref={paperRef} collapsable={false} onLayout={(e) => !h && setH(e.nativeEvent.layout.height + 8)} style={{ opacity: 0.93 }}>
+              <View ref={paperRef} collapsable={false} style={{ opacity: 0.93 }}>
                 <Paper order={order} />
               </View>
               {/* curl shading while the strip is still rolled */}

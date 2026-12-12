@@ -247,7 +247,7 @@ export const PRINT_SIZES = [
 
 export const IMG = {
   hero: require('../assets/img/edit_hero.webp'),
-  road: require('../assets/img/road.webp'),
+  city: require('../assets/img/city.webp'),
   rack: require('../assets/img/frame_rack.webp'),
   arRoom: require('../assets/img/ar_room.webp'),
   welcome: require('../assets/img/welcome.webp'),

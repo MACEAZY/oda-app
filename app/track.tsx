@@ -12,13 +12,14 @@ import { F, PHONE_W } from '../src/theme';
 import { Press, haptic } from '../src/components/ui';
 import { Icon } from '../src/components/Icon';
 import { useStore, actions } from '../src/store';
-import { DeliveryVan } from '../src/components/DeliveryVan';
+import { DeliveryTruck } from '../src/components/DeliveryTruck';
 
 // V2 · Noir palette
 const N = { void: '#0B0B0C', carbon: '#141416', graphite: '#1E1E21', steel: '#2C2C30', bone: '#F3F0EA', mist: '#8E8C88', primary: '#F0DC46', ember: '#FF5B37', oak: '#C9A27A' };
 
-// road lane line on the road render (394 × 700), bottom → top — measured from the image's skeleton
-const ROAD = [[204,698],[203,650],[199,595],[194,570],[190,545],[184,520],[177,496],[170,472],[158,450],[144,429],[126,410],[108,393],[94,372],[95,348],[105,324],[119,304],[140,289],[163,280],[187,272],[212,265],[236,261],[261,254],[283,242],[292,219],[281,196],[261,181],[236,174],[212,168],[187,163],[165,151],[167,129],[189,117],[214,112],[239,111],[264,108],[288,101],[284,81],[262,69],[276,52],[301,48],[325,42],[319,23]];
+// avenue centre-line (the double yellow) of the Doha city render (394 × 700), bottom → top — traced from the image
+const ROAD = [[182,704],[182,677],[180,652],[178,629],[175,604],[172,581],[170,555],[171,532],[175,507],[181,484],[191,459],[202,434],[211,411],[218,386],[220,363],[220,337],[216,314],[208,289],[197,266],[182,241],[169,216],[160,193],[157,168],[159,145],[168,119],[180,96],[195,71],[207,48],[219,23],[226,-4]];
+const LANE = 17; // the truck keeps to the right-hand lane
 
 /** Catmull-Rom through the measured points, resampled by arc length so speed is honest. */
 const PATH = (() => {
@@ -134,16 +135,16 @@ export default function Track() {
 
   const van = useAnimatedStyle(() => {
     const p = sample(prog.get());
-    const depth = 0.42 + 0.6 * (p.y / 700); // the road recedes toward the top of the render
-    const bob = Math.sin(prog.get() * 900) * 0.25 * (speed.get() / CRUISE);
+    const h = heading.get();
+    // shift from the centre line into the right-hand lane (right of the direction of travel)
+    const x = p.x - Math.sin(h) * LANE, y = p.y + Math.cos(h) * LANE;
+    const sway = Math.sin(prog.get() * 900) * 0.15 * (speed.get() / CRUISE);
     return {
       transform: [
-        { translateX: p.x * sx - 32 },
-        { translateY: p.y * sx - 86 + bob },
-        { scale: depth * sx * 0.95 },
-        { perspective: 500 },
-        { rotateX: '32deg' },
-        { rotate: `${(heading.get() * 180) / Math.PI + 90}deg` },
+        { translateX: x * sx - 32 + sway },
+        { translateY: y * sx - 92 },
+        { scale: sx * 0.66 },
+        { rotate: `${(h * 180) / Math.PI + 90}deg` },
       ],
     };
   });
@@ -157,8 +158,8 @@ export default function Track() {
   return (
     <View style={{ flex: 1, backgroundColor: N.void }}>
       <View style={{ position: 'absolute', top: mapTop, left: 0, width: W, height: RH }}>
-        <Image source={IMG.road} contentFit="cover" style={{ width: W, height: RH }} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,11,12,0.6)' }]} />
+        <Image source={IMG.city} contentFit="cover" style={{ width: W, height: RH }} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,11,12,0.32)' }]} />
         <Svg width={W} height={RH} viewBox="0 0 394 700" style={StyleSheet.absoluteFill}>
           <Path d={pathD(T_PLACED, T_HOME)} stroke={N.primary} strokeOpacity={0.22} strokeWidth={14} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           <Path d={pathD(T_PLACED, Math.max(T_PLACED + 0.01, done))} stroke={N.primary} strokeOpacity={0.55} strokeWidth={4.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -188,8 +189,8 @@ export default function Track() {
           <Text style={styles.labelT}>Your home</Text>
           <Text style={styles.labelS}>{ADDRESS.area}</Text>
         </View>
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 64, height: 150, transformOrigin: ['50%', '57%', 0] } as any, van]}>
-          <DeliveryVan brake={brake} />
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 64, height: 150, transformOrigin: ['50%', '61.3%', 0] } as any, van]}>
+          <DeliveryTruck brake={brake} />
         </Animated.View>
       </View>
       <LinearGradient pointerEvents="none" colors={[N.void, 'rgba(11,11,12,0.85)', 'rgba(11,11,12,0)']} locations={[0, 0.55, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 100 }} />
@@ -229,7 +230,7 @@ export default function Track() {
           <View style={styles.avatar}><Text style={{ fontFamily: F.bold, fontSize: 14, color: N.void }}>YK</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: F.bold, fontSize: 14, color: N.bone }}>Yousef K.</Text>
-            <Text style={{ fontFamily: F.medium, fontSize: 12, color: N.mist }}>Your courier · Hiace 4821</Text>
+            <Text style={{ fontFamily: F.medium, fontSize: 12, color: N.mist }}>Your courier · ODA truck 4821</Text>
           </View>
           <Press onPress={() => actions.toast('Message sent to Yousef')} style={styles.glassBtn} accessibilityLabel="Message courier"><Icon name="chat" size={18} color={N.bone} /></Press>
           <Press onPress={() => { haptic.light(); actions.toast('Calling Yousef…'); }} style={[styles.glassBtn, { backgroundColor: N.primary, borderWidth: 0 }]} accessibilityLabel="Call courier"><Icon name="phone" size={18} color={N.void} /></Press>

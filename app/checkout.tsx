@@ -13,7 +13,6 @@ import { Icon, IconName } from '../src/components/Icon';
 import { actions, useStore, cartTotal, cartCount } from '../src/store';
 import { PackBox } from '../src/components/PackBox';
 import { FrameThumb } from '../src/components/FrameThumb';
-import { play } from '../src/sound';
 
 const WINDOWS = ['Today · 2–4 PM', 'Tomorrow · AM', 'Sat 13'];
 const PAY: [IconName, string, string][] = [['card', 'Visa •••• 4417', 'Default'], ['bank', 'Bank transfer', 'Instant'], ['cash', 'Pay on delivery', '+ $5']];
@@ -76,7 +75,7 @@ export default function Checkout() {
     setTimeout(() => setLanded(true), 950);
   };
   const taped = React.useRef(false);
-  const tapeSound = () => { if (taped.current) return; taped.current = true; play('tape'); };
+  const tapeSound = () => { taped.current = true; }; // sealing is silent now — haptics carry it
   const seal = () => {
     if (stage !== 'seal') return;
     tapeSound();

@@ -6,8 +6,6 @@ import { Asset } from 'expo-asset';
  * Native: expo-audio players created lazily.
  */
 const SRC = {
-  tape: require('../assets/sfx/tape.mp3'),
-  print: require('../assets/sfx/print.mp3'),
   tear: require('../assets/sfx/tear.mp3'),
 };
 export type Sfx = keyof typeof SRC;

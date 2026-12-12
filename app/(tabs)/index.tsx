@@ -14,6 +14,8 @@ import { Press, haptic } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
 import { actions, useStore } from '../../src/store';
 import { wasWelcomed } from '../welcome';
+import { BagStepper } from '../../src/components/BagStepper';
+import { slotGeom } from '../../src/components/Procession';
 
 /**
  * The runway: pieces queue up a diagonal. Swipe DOWN (or tap ↓) to sweep the
@@ -87,14 +89,24 @@ export default function Runway() {
       pos.set(withSpring(t, { duration: 520, dampingRatio: 0.92, velocity: e.velocityY / span }));
     });
 
+  const openFront = (i: number) => { const it = items[i]; if (it) { haptic.light(); router.push(`/product/${it.id}`); } };
+  // tap the piece at the front of the line (its footprint around the slot-0 anchor) → product page
+  const tap = Gesture.Tap().maxDuration(300).onEnd((e, ok) => {
+    if (!ok) return;
+    const i = Math.round(pos.get());
+    const g = slotGeom(0, W, A);
+    const sc = items[i]?.scale ?? 1;
+    const bw = W * 0.5 * sc, bh = A * 0.5;
+    const x = e.x, y = e.y - 40; // detector box starts 40px above the procession
+    if (Math.abs(x - g.x) < bw * 0.55 && y > g.y - bh - 10 && y < g.y + 30) scheduleOnRN(openFront, i);
+  });
+  const gesture = Gesture.Exclusive(pan, tap);
+
   const item = items[Math.min(idx, N - 1)];
   const p = PRODUCTS[item.id];
   const isSaved = saved.includes(p.id);
-  const add = () => {
-    haptic.medium();
-    const f = p.finishes[0];
-    actions.add({ key: p.id + f.name, productId: p.id, name: p.name, variant: f.name, price: p.price, img: p.img });
-  };
+  const f0 = p.finishes[0];
+  const line = { key: p.id + f0.name, productId: p.id, name: p.name, variant: f0.name, price: p.price, img: p.img };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#E4D9CB' }}>
@@ -102,7 +114,7 @@ export default function Runway() {
       <LinearGradient colors={['#F2ECE3', '#E9DFD2', '#DACBB9']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,250,242,0.75)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.9 }} style={[StyleSheet.absoluteFill, { opacity: 0.8 }]} />
 
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={gesture}>
         <View style={{ position: 'absolute', left: 0, right: 0, top: areaTop - 40, height: A + 80 }}>
           <View style={{ position: 'absolute', top: 40 }}>
             <Procession looks={items} pos={pos} W={W} A={A} />
@@ -181,10 +193,11 @@ export default function Runway() {
       {/* active piece card */}
       <View style={[styles.card, { bottom: cardBottom, height: cardH }]}>
         <View style={{ height: 48, overflow: 'hidden' }}>
-          <Animated.View key={p.id} entering={(dir > 0 ? FadeInDown : FadeInDown).duration(380).easing(EASE_OUT)} exiting={FadeOutUp.duration(160)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Press onPress={() => router.push(`/product/${p.id}`)} scaleTo={0.94} style={styles.photo} accessibilityLabel={`Open ${p.name}`}>
+          <Animated.View key={p.id} entering={FadeInDown.duration(380).easing(EASE_OUT)} exiting={FadeOutUp.duration(160)}>
+           <Press onPress={() => router.push(`/product/${p.id}`)} scaleTo={0.98} accessibilityLabel={`Open ${p.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={styles.photo}>
               <Image source={p.img} contentFit="contain" style={{ flex: 1 }} />
-            </Press>
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[T.xxsMedium, { color: C.muted }]}>{catLabel(p.category)}</Text>
               <Text style={[styles.name]} numberOfLines={1}>{p.name}</Text>
@@ -193,6 +206,7 @@ export default function Runway() {
               <Text style={[T.xxsMedium, { color: C.muted }]}>PRICE</Text>
               <Text style={styles.name}>{money(p.price)}.00</Text>
             </View>
+           </Press>
           </Animated.View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 21 }}>
@@ -203,10 +217,7 @@ export default function Runway() {
             <Text style={T.xsMedium}>View 360</Text>
             <Icon name="cube" size={18} />
           </Press>
-          <Press onPress={add} style={styles.addBtn}>
-            <Text style={[T.smallMedium, { color: C.paper }]}>Add to bag</Text>
-            <Icon name="bag" size={18} color={C.paper} />
-          </Press>
+          <BagStepper key={line.key} line={line} height={44} />
         </View>
       </View>
     </View>
@@ -226,5 +237,4 @@ const styles = StyleSheet.create({
   photo: { width: 46, height: 48, borderRadius: 12, backgroundColor: C.studio, padding: 4, overflow: 'hidden' },
   name: { fontFamily: F.bold, fontSize: 18, lineHeight: 26, color: C.ink, letterSpacing: -0.18 },
   soft44: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#EDEBE9', alignItems: 'center', justifyContent: 'center' },
-  addBtn: { flex: 1, height: 44, borderRadius: 24, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

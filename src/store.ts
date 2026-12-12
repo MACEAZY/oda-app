@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { PRODUCTS, ART } from './data';
+import { ART } from './data';
 
 export type CartLine = { key: string; productId?: string; name: string; variant: string; price: number; qty: number; img: any; frame?: { art: any; color: string } };
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -16,8 +16,6 @@ type State = {
 
 let state: State = {
   cart: [
-    { key: 'chair_boucleIvory boucle', productId: 'chair_boucle', name: PRODUCTS.chair_boucle.name, variant: 'Ivory boucle · Single', price: 1290, qty: 1, img: PRODUCTS.chair_boucle.img },
-    { key: 'lamp_travertineHoned travertine', productId: 'lamp_travertine', name: PRODUCTS.lamp_travertine.name, variant: 'Honed travertine', price: 420, qty: 1, img: PRODUCTS.lamp_travertine.img },
     { key: 'art-a1-Natural oak-50 × 70', name: 'Clay & Olive, framed', variant: 'Natural oak · 50 × 70', price: 240, qty: 1, img: ART[0].img, frame: { art: ART[0].img, color: '#C9A27A' } },
   ],
   saved: ['chair_boucle', 'lamp_arc'],
