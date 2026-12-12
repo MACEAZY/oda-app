@@ -15,7 +15,7 @@ import { actions } from '../src/store';
 
 const PER = 6; // frames per tier
 const TIERS = 3;
-const SLOTS = Array.from({ length: PER * TIERS }, (_, k) => ({ tier: Math.floor(k / PER), j: k % PER, art: (k * 5 + Math.floor(k / PER)) % ART.length, finish: (k * 7) % FRAME_FINISH.length }));
+const SLOTS = Array.from({ length: PER * TIERS }, (_, k) => ({ tier: Math.floor(k / PER), j: k % PER, art: (k * 5) % ART.length, finish: (k * 7) % FRAME_FINISH.length }));
 
 function RackFrame({ slot, rot, W, A, onPick }: { slot: (typeof SLOTS)[number]; rot: SharedValue<number>; W: number; A: number; onPick: (s: typeof slot) => void }) {
   const R = W * 0.3;

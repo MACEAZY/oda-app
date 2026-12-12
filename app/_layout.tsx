@@ -25,6 +25,7 @@ export default function Root() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="product/[id]" options={{ animation: 'none' }} />
             <Stack.Screen name="ar/[id]" options={{ animation: 'fade' }} />
+            <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="view360/[id]" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="frames" options={{ animation: 'fade' }} />
             <Stack.Screen name="checkout" options={{ animation: 'none' }} />

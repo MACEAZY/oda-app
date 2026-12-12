@@ -13,6 +13,7 @@ import { C, T, F, money, EASE_IN_OUT, PHONE_W, EASE_OUT } from '../../src/theme'
 import { Press, haptic } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
 import { actions, useStore } from '../../src/store';
+import { wasWelcomed } from '../welcome';
 
 /**
  * The runway: pieces queue up a diagonal. Swipe DOWN (or tap ↓) to sweep the
@@ -62,6 +63,7 @@ export default function Runway() {
   };
 
   React.useEffect(() => { pos.set(0); setIdx(0); }, [cat]);
+  React.useEffect(() => { if (!wasWelcomed()) setTimeout(() => router.push('/welcome'), 0); }, []);
 
   const start = useSharedValue(0);
   const span = Math.max(A * 0.55, 220);

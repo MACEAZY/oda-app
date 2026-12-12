@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, interpolate } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +20,8 @@ export default function ProductPage() {
   const saved = useStore((s) => s.saved);
   const [fi, setFi] = React.useState(0);
   const [size, setSize] = React.useState(0);
+  const [page, setPage] = React.useState(0);
+  const slides = p.photo ? 2 : 1;
 
   // shared-element style expand from the tapped grid card
   const from = React.useRef(getState().heroRect).current;
@@ -78,10 +81,16 @@ export default function ProductPage() {
           <Text style={[T.xs, { color: C.clay, marginTop: 12 }]}>
             {p.stock ? `Only ${p.stock} left in ${f.name} · ` : ''}W {p.dims.w} · D {p.dims.d} · H {p.dims.h} cm
           </Text>
-          <Press onPress={() => router.push(`/ar/${p.id}`)} style={styles.ar}>
-            <Icon name="ar" size={18} />
-            <Text style={T.smallMedium}>View in your room</Text>
-          </Press>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Press onPress={() => router.push(`/ar/${p.id}`)} style={[styles.ar, { flex: 1.3 }]}>
+              <Icon name="ar" size={18} />
+              <Text style={T.smallMedium}>View in your room</Text>
+            </Press>
+            <Press onPress={() => router.push(`/view360/${p.id}`)} style={[styles.ar, { flex: 1 }]}>
+              <Icon name="cube" size={18} />
+              <Text style={T.smallMedium}>View 360</Text>
+            </Press>
+          </View>
           <PrimaryButton
             style={{ marginTop: 10 }}
             label="Add to bag"
@@ -102,8 +111,24 @@ export default function ProductPage() {
         </Animated.View>
       </ScrollView>
 
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden', zIndex: 2 }, from ? null : { left: 0, top: 0, width: W, height: HERO + 40 }, hero]}>
-        <Studio img={p.img} tint={f.tint} pad={0.12} radius={0} style={{ flex: 1 }} />
+      <Animated.View style={[{ position: 'absolute', overflow: 'hidden', zIndex: 2 }, from ? null : { left: 0, top: 0, width: W, height: HERO + 40 }, hero]}>
+        {/* gallery: studio cut-out (live finish tint) → lifestyle photo */}
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
+          onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / W))} style={{ flex: 1 }}>
+          <View style={{ width: W, height: '100%' }}>
+            <Studio img={p.img} tint={f.tint} pad={0.12} radius={0} style={{ flex: 1 }} />
+          </View>
+          {p.photo ? (
+            <View style={{ width: W, height: '100%', backgroundColor: C.stone }}>
+              <Image source={p.photo} contentFit="cover" transition={200} style={{ flex: 1 }} />
+            </View>
+          ) : null}
+        </ScrollView>
+        {slides > 1 ? (
+          <Animated.View style={[styles.pager, chrome]} pointerEvents="none">
+            <Text style={[T.xxsSemi]}>{page + 1} / {slides}</Text>
+          </Animated.View>
+        ) : null}
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', zIndex: 3, top: insets.top + 10, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' }, chrome]}>
         <IconButton name="close" border={false} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label="Close" />
@@ -119,5 +144,6 @@ export default function ProductPage() {
 const styles = StyleSheet.create({
   panel: { marginTop: -10, zIndex: 4, backgroundColor: C.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingTop: 22 },
   size: { flex: 1, height: 46, borderRadius: 14, borderWidth: 1, borderColor: C.hair, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white },
+  pager: { position: 'absolute', bottom: 22, alignSelf: 'center', height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.88)', justifyContent: 'center' },
   ar: { marginTop: 16, height: 52, borderRadius: 26, borderWidth: 1, borderColor: C.ink, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
 });

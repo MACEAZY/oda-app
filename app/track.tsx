@@ -17,8 +17,8 @@ import { DeliveryVan } from '../src/components/DeliveryVan';
 // V2 · Noir palette
 const N = { void: '#0B0B0C', carbon: '#141416', graphite: '#1E1E21', steel: '#2C2C30', bone: '#F3F0EA', mist: '#8E8C88', primary: '#F0DC46', ember: '#FF5B37', oak: '#C9A27A' };
 
-// road centre-line on the road render (394 × 700), bottom → top
-const ROAD = [[242, 650], [200, 572], [162, 500], [168, 440], [188, 392], [242, 333], [279, 275], [262, 236], [242, 208], [205, 180], [179, 158], [205, 132], [242, 117], [292, 83], [268, 62], [250, 50], [262, 34], [275, 21]];
+// road lane line on the road render (394 × 700), bottom → top — measured from the image's skeleton
+const ROAD = [[204,698],[203,650],[199,595],[194,570],[190,545],[184,520],[177,496],[170,472],[158,450],[144,429],[126,410],[108,393],[94,372],[95,348],[105,324],[119,304],[140,289],[163,280],[187,272],[212,265],[236,261],[261,254],[283,242],[292,219],[281,196],[261,181],[236,174],[212,168],[187,163],[165,151],[167,129],[189,117],[214,112],[239,111],[264,108],[288,101],[284,81],[262,69],[276,52],[301,48],[325,42],[319,23]];
 
 /** Catmull-Rom through the measured points, resampled by arc length so speed is honest. */
 const PATH = (() => {

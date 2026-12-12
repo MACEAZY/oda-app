@@ -14,20 +14,24 @@ import { FrameThumb } from '../../src/components/FrameThumb';
 
 const CATS: { label: string; id: string; match: Product['category'][] }[] = [
   { label: 'Seating', id: 'chair_boucle', match: ['Seating'] },
-  { label: 'Sofas', id: 'sofa_rust', match: ['Sofas'] },
-  { label: 'Lighting', id: 'lamp_travertine', match: ['Lighting'] },
-  { label: 'Flowers', id: 'vase_pampas', match: ['Plants & Flowers'] },
-  { label: 'Tables', id: 'table_travertine', match: ['Tables'] },
-  { label: 'Ceramics', id: 'urn_sage', match: ['Ceramics'] },
-  { label: 'Textiles', id: 'cushions', match: ['Textiles'] },
+  { label: 'Sofas', id: 'sofa_boucle', match: ['Sofas'] },
+  { label: 'Lighting', id: 'lamp_mushroom', match: ['Lighting'] },
+  { label: 'Flowers', id: 'peony_vase', match: ['Plants & Flowers'] },
+  { label: 'Tables', id: 'coffee_oval', match: ['Tables'] },
+  { label: 'Mirrors', id: 'mirror_wave', match: ['Mirrors'] },
+  { label: 'Ceramics', id: 'budvases_trio', match: ['Ceramics'] },
+  { label: 'Textiles', id: 'rug_round', match: ['Textiles'] },
+  { label: 'Decor', id: 'books_stack', match: ['Decor'] },
 ];
 const EDITS = [
-  { key: 'clay', tag: 'Edit 04', title: 'The Clay Edit', meta: '6 pieces · warm minimal', items: ['chair_boucle', 'sofa_rust', 'lamp_travertine', 'armchair_rust', 'urn_sage', 'table_travertine'] },
-  { key: 'olive', tag: 'Edit 05', title: 'Olive Hour', meta: '5 pieces · soft green', items: ['sofa_olive', 'lamp_arc', 'vase_pampas', 'olive_tree', 'fig_tree'] },
-  { key: 'paper', tag: 'Edit 06', title: 'Paper Moon', meta: '5 pieces · soft light', items: ['lamp_lantern', 'chair_rattan', 'pouf_jute', 'cushions', 'lamp_ceramic'] },
+  { key: 'clay', tag: 'Edit 04', title: 'The Clay Edit', img: IMG.hero, meta: '8 pieces · warm minimal', items: ['sofa_rust', 'armchair_rust', 'coffee_oval', 'lamp_lantern', 'urn_sage', 'throw_mohair', 'bowl_sculpt', 'budvases_trio'] },
+  { key: 'olive', tag: 'Edit 05', title: 'Olive Hour', img: IMG.editOlive, meta: '7 pieces · soft green', items: ['sofa_olive', 'lamp_arc', 'vase_pampas', 'olive_tree', 'fig_tree', 'bench_velvet', 'table_travertine'] },
+  { key: 'paper', tag: 'Edit 06', title: 'Paper Moon', img: IMG.editPaper, meta: '7 pieces · soft light', items: ['lamp_lantern', 'chair_rattan', 'pouf_jute', 'cushions', 'pendant_paper', 'throw_mohair', 'eucalyptus_bunch'] },
+  { key: 'stone', tag: 'New · Edit 07', title: 'Stone & Brass', img: IMG.editStone, meta: '8 pieces · quiet luxury', items: ['sofa_boucle', 'coffee_oval', 'floorlamp_stone', 'sconce_brass', 'mirror_wave', 'floor_vase', 'candle_holders', 'side_marble'] },
+  { key: 'majlis', tag: 'New · Edit 08', title: 'Majlis Modern', img: IMG.editMajlis, meta: '7 pieces · Gulf living', items: ['sofa_modular', 'dining_walnut', 'rug_jute', 'pendant_alabaster', 'ottoman_boucle', 'books_stack', 'orchid_stone'] },
 ];
-const TREND = ['chair_boucle', 'sofa_rust', 'lamp_arc', 'armchair_rust', 'table_travertine', 'vase_pampas', 'lamp_lantern', 'sofa_olive'];
-const FILTERS = ['All', 'Seating', 'Lighting', 'Sofas', 'Wall art'];
+const TREND = ['sofa_boucle', 'chair_mohair', 'lamp_mushroom', 'coffee_oval', 'chair_sling', 'mirror_arch', 'pendant_alabaster', 'sofa_leather', 'peony_vase', 'floorlamp_stone', 'chair_boucle', 'dining_walnut'];
+const FILTERS = ['All', 'Seating', 'Lighting', 'Sofas', 'Tables', 'Wall art'];
 
 export default function Explore() {
   const { width } = useWindowDimensions();
@@ -198,17 +202,7 @@ export default function Explore() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={276 + 12} decelerationRate="fast" contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
               {EDITS.map((e, i) => (
                 <Press key={e.key} scaleTo={0.985} onPress={() => { haptic.select(); setCat(null); setEdit(i); setTimeout(() => scroll.current?.scrollTo({ y: gridY.current - 20, animated: true }), 60); }} style={[styles.edit, edit === i && { borderWidth: 2, borderColor: C.ink }]}>
-                  {i === 0 ? (
-                    <Image source={IMG.hero} contentFit="cover" style={StyleSheet.absoluteFill} />
-                  ) : (
-                    <>
-                      <LinearGradient colors={i === 1 ? ['#E7E4D6', '#CFCDB8'] : ['#F1E6D6', '#E2CDB1']} style={StyleSheet.absoluteFill} />
-                      <View style={{ position: 'absolute', right: -10, bottom: 18, width: 190, height: 150, flexDirection: 'row', alignItems: 'flex-end' }}>
-                        <Image source={PRODUCTS[e.items[0]].img} contentFit="contain" style={{ width: 150, height: 110 }} />
-                        <Image source={PRODUCTS[e.items[1]].img} contentFit="contain" style={{ width: 60, height: 150, marginLeft: -24 }} />
-                      </View>
-                    </>
-                  )}
+                  <Image source={e.img} contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
                   <LinearGradient colors={['rgba(26,20,14,0)', 'rgba(26,20,14,0.68)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
                   <View style={styles.tag}><Text style={[T.xxsSemi, { letterSpacing: 0.8 }]}>{e.tag.toUpperCase()}</Text></View>
                   <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -228,16 +222,11 @@ export default function Explore() {
             <Head t="Try before you buy" />
             <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20 }}>
               <Press onPress={() => router.push('/frames')} scaleTo={0.98} style={styles.door}>
-                <LinearGradient colors={['#F0D2AE', '#E2B88E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                <View style={{ position: 'absolute', top: 14, left: 18, right: 18, height: 86, flexDirection: 'row', gap: 8, transform: [{ rotate: '-4deg' }] }}>
-                  <View style={{ flex: 1, paddingTop: 10 }}><FrameThumb art={ART[0].img} /></View>
-                  <View style={{ flex: 1 }}><FrameThumb art={ART[2].img} color="#222020" /></View>
-                  <View style={{ flex: 1, paddingTop: 16 }}><FrameThumb art={ART[4].img} color="#C7A35A" /></View>
-                </View>
+                <Image source={IMG.rack} contentFit="cover" style={StyleSheet.absoluteFill} />
                 <DoorLabel icon="rotate" t="The Frame Rack" s={`Spin ${ART.length} prints`} />
               </Press>
               <Press onPress={() => router.push('/ar/chair_boucle')} scaleTo={0.98} style={styles.door}>
-                <Studio img={PRODUCTS.chair_boucle.img} style={StyleSheet.absoluteFill} radius={0} pad={0.18} />
+                <Image source={IMG.arRoom} contentFit="cover" style={StyleSheet.absoluteFill} />
                 <View style={styles.arPill}><Icon name="ar" size={12} /><Text style={[T.xxsSemi]}>AR</Text></View>
                 <DoorLabel icon="cube" t="View in your room" s="AR · true scale" />
               </Press>
